@@ -1,0 +1,24 @@
+# Cloudflare Worker for Lipi Studio. Deploy from GitHub with Cloudflare's Git integration,
+# or `npx wrangler deploy`.
+name = "lipi-studio"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./app"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lipi-studio"
+database_id = ""            # filled in after `npx wrangler d1 create lipi-studio`
+
+[vars]
+LIPI_MODEL = "claude-opus-5-6"
+
+# Secrets, set in the Cloudflare dashboard (Worker > Settings > Variables and secrets), never in this file:
+#   ANTHROPIC_API_KEY   from the Claude Console, on a workspace with a monthly spend limit
+#   CODE_PEPPER         any long random string; changing it invalidates every access code
+#   ADMIN_TOKEN         long random string, used only to add clients
