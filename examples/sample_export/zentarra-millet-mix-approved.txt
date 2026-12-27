@@ -1,0 +1,146 @@
+Zentarra Millet Mix - approved translations
+Exported 2026-12-27T10:30:00Z
+Partial export: no
+Lines were drafted by machine and approved by the reviewers named in the review log. Native-speaker review is still recommended before publishing.
+
+== Telugu (తెలుగు) ==
+
+[1] Zentarra మిల్లెట్ మిక్స్ ను పరిచయం చేస్తున్నాము.
+    English: Introducing Zentarra Millet Mix.
+    Approved by sample-reviewer at 2026-12-27T09:04:00Z
+
+[2] పూర్తి చిరుధాన్యాలతో, అదనపు చక్కెర లేకుండా తయారు చేయబడింది.
+    English: Made with whole millets and no added sugar.
+    Approved by sample-reviewer at 2026-12-27T09:05:00Z
+
+[3] ఇప్పుడు 500 గ్రాముల ప్యాక్ కేవలం ₹249 మాత్రమే.
+    English: Now just ₹249 for a 500 gram pack.
+    Approved by sample-reviewer at 2026-12-27T09:06:00Z
+
+[4] మీ మొదటి ఆర్డర్‌పై 20% తగ్గింపు పొందండి.
+    English: Get 20% off on your first order.
+    Approved by sample-reviewer at 2026-12-27T09:07:00Z
+
+[5] ఆఫర్ 31/01/2027 వరకు చెల్లుతుంది.
+    English: Offer valid till 31/01/2027.
+    Approved by sample-reviewer at 2026-12-27T09:08:00Z
+
+[6] ₹499 పైబడిన ఆర్డర్లకు ఉచిత హోమ్ డెలివరీ.
+    English: Free home delivery on orders above ₹499.
+    Approved by sample-reviewer at 2026-12-27T09:09:00Z
+
+[7] +91 90000 00012 కు కాల్ చేయండి లేదా WhatsApp చేయండి.
+    English: Call or WhatsApp us at +91 90000 00012.
+    Approved by sample-reviewer at 2026-12-27T09:10:00Z
+
+[8] hello@example.com కు మాకు రాయండి.
+    English: Write to us at hello@example.com.
+    Approved by sample-reviewer at 2026-12-27T09:11:00Z
+
+== Hindi (हिन्दी) ==
+
+[1] पेश है Zentarra मिलेट मिक्स।
+    English: Introducing Zentarra Millet Mix.
+    Approved by sample-reviewer at 2026-12-27T09:12:00Z
+
+[2] साबुत मोटे अनाज से बना, बिना अतिरिक्त चीनी के।
+    English: Made with whole millets and no added sugar.
+    Approved by sample-reviewer at 2026-12-27T09:13:00Z
+
+[3] अब 500 ग्राम का पैक सिर्फ़ ₹249 में।
+    English: Now just ₹249 for a 500 gram pack.
+    Approved by sample-reviewer at 2026-12-27T09:14:00Z
+
+[4] अपने पहले ऑर्डर पर 20% की छूट पाएँ।
+    English: Get 20% off on your first order.
+    Approved by sample-reviewer at 2026-12-27T09:15:00Z
+
+[5] ऑफ़र 31/01/2027 तक मान्य है।
+    English: Offer valid till 31/01/2027.
+    Approved by sample-reviewer at 2026-12-27T09:16:00Z
+
+[6] ₹499 से ऊपर के ऑर्डर पर मुफ़्त होम डिलीवरी।
+    English: Free home delivery on orders above ₹499.
+    Approved by sample-reviewer at 2026-12-27T09:17:00Z
+
+[7] हमें +91 90000 00012 पर कॉल या WhatsApp करें।
+    English: Call or WhatsApp us at +91 90000 00012.
+    Approved by sample-reviewer at 2026-12-27T09:18:00Z
+
+[8] हमें hello@example.com पर लिखें।
+    English: Write to us at hello@example.com.
+    Approved by sample-reviewer at 2026-12-27T09:19:00Z
+
+[9] आज ही ऑर्डर करें!
+    English: Order today!
+    Approved by sample-reviewer at 2026-12-27T09:20:00Z
+
+== Tamil (தமிழ்) ==
+
+[1] Zentarra மில்லட் மிக்ஸ் ஐ அறிமுகப்படுத்துகிறோம்.
+    English: Introducing Zentarra Millet Mix.
+    Approved by sample-reviewer at 2026-12-27T09:21:00Z
+
+[2] முழு சிறுதானியங்களால் செய்யப்பட்டது, கூடுதல் சர்க்கரை இல்லை. (edited)
+    English: Made with whole millets and no added sugar.
+    Approved by sample-reviewer at 2026-12-27T09:22:00Z
+
+[3] இப்போது 500 கிராம் பேக் வெறும் ₹249 மட்டுமே.
+    English: Now just ₹249 for a 500 gram pack.
+    Approved by sample-reviewer at 2026-12-27T09:23:00Z
+
+[4] உங்கள் முதல் ஆர்டரில் 20% தள்ளுபடி பெறுங்கள்.
+    English: Get 20% off on your first order.
+    Approved by sample-reviewer at 2026-12-27T09:24:00Z
+
+[5] சலுகை 31/01/2027 வரை செல்லுபடியாகும்.
+    English: Offer valid till 31/01/2027.
+    Approved by sample-reviewer at 2026-12-27T09:25:00Z
+
+[6] ₹499க்கு மேற்பட்ட ஆர்டர்களுக்கு இலவச வீட்டு டெலிவரி.
+    English: Free home delivery on orders above ₹499.
+    Approved by sample-reviewer at 2026-12-27T09:26:00Z
+
+[7] +91 90000 00012 என்ற எண்ணில் எங்களை அழைக்கவும் அல்லது WhatsApp செய்யவும்.
+    English: Call or WhatsApp us at +91 90000 00012.
+    Approved by sample-reviewer at 2026-12-27T09:27:00Z
+
+[8] hello@example.com என்ற முகவரிக்கு எங்களுக்கு எழுதுங்கள்.
+    English: Write to us at hello@example.com.
+    Approved by sample-reviewer at 2026-12-27T09:28:00Z
+
+[9] இன்றே ஆர்டர் செய்யுங்கள்!
+    English: Order today!
+    Approved by sample-reviewer at 2026-12-27T09:29:00Z
+
+== REVIEW LOG ==
+
+2026-12-27T09:01:00Z  sample-reviewer  comment hi-2 (pending -> pending) - Check whether 'मोटे अनाज' or 'मिलेट्स' suits the audience.
+2026-12-27T09:02:00Z  sample-reviewer  edit ta-2 (pending -> edited)
+2026-12-27T09:03:00Z  sample-reviewer  reject te-9 (pending -> rejected) - CTA to be rewritten by the regional team
+2026-12-27T09:04:00Z  sample-reviewer  approve te-1 (pending -> approved)
+2026-12-27T09:05:00Z  sample-reviewer  approve te-2 (pending -> approved)
+2026-12-27T09:06:00Z  sample-reviewer  approve te-3 (pending -> approved)
+2026-12-27T09:07:00Z  sample-reviewer  approve te-4 (pending -> approved)
+2026-12-27T09:08:00Z  sample-reviewer  approve te-5 (pending -> approved)
+2026-12-27T09:09:00Z  sample-reviewer  approve te-6 (pending -> approved)
+2026-12-27T09:10:00Z  sample-reviewer  approve te-7 (pending -> approved)
+2026-12-27T09:11:00Z  sample-reviewer  approve te-8 (pending -> approved)
+2026-12-27T09:12:00Z  sample-reviewer  approve hi-1 (pending -> approved)
+2026-12-27T09:13:00Z  sample-reviewer  approve hi-2 (pending -> approved)
+2026-12-27T09:14:00Z  sample-reviewer  approve hi-3 (pending -> approved)
+2026-12-27T09:15:00Z  sample-reviewer  approve hi-4 (pending -> approved)
+2026-12-27T09:16:00Z  sample-reviewer  approve hi-5 (pending -> approved)
+2026-12-27T09:17:00Z  sample-reviewer  approve hi-6 (pending -> approved)
+2026-12-27T09:18:00Z  sample-reviewer  approve hi-7 (pending -> approved)
+2026-12-27T09:19:00Z  sample-reviewer  approve hi-8 (pending -> approved)
+2026-12-27T09:20:00Z  sample-reviewer  approve hi-9 (pending -> approved)
+2026-12-27T09:21:00Z  sample-reviewer  approve ta-1 (pending -> approved)
+2026-12-27T09:22:00Z  sample-reviewer  approve ta-2 (edited -> approved)
+2026-12-27T09:23:00Z  sample-reviewer  approve ta-3 (pending -> approved)
+2026-12-27T09:24:00Z  sample-reviewer  approve ta-4 (pending -> approved)
+2026-12-27T09:25:00Z  sample-reviewer  approve ta-5 (pending -> approved)
+2026-12-27T09:26:00Z  sample-reviewer  approve ta-6 (pending -> approved)
+2026-12-27T09:27:00Z  sample-reviewer  approve ta-7 (pending -> approved)
+2026-12-27T09:28:00Z  sample-reviewer  approve ta-8 (pending -> approved)
+2026-12-27T09:29:00Z  sample-reviewer  approve ta-9 (pending -> approved)

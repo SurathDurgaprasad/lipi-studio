@@ -1,0 +1,28 @@
+{
+  "topic": "Launch of a ready-to-cook millet breakfast mix",
+  "audience": "Health-conscious families in South and North India who shop on their phones",
+  "tone": "Warm, simple and trustworthy",
+  "format": "whatsapp_message",
+  "product": "Zentarra Millet Mix",
+  "key_facts": [
+    "Made with whole millets and no added sugar.",
+    "Now just ₹249 for a 500 gram pack.",
+    "Get 20% off on your first order.",
+    "Offer valid till 31/01/2027.",
+    "Free home delivery on orders above ₹499.",
+    "Call or WhatsApp us at +91 90000 00012.",
+    "Write to us at hello@example.com."
+  ],
+  "cta": "Order today!",
+  "languages": ["te", "hi", "ta"],
+  "banned_words": ["guaranteed", "cure", "miracle"],
+  "glossary": [
+    {"term": "Zentarra", "mode": "keep"},
+    {"term": "WhatsApp", "mode": "keep"},
+    {
+      "term": "Millet Mix",
+      "mode": "fixed",
+      "translations": {"te": "మిల్లెట్ మిక్స్", "hi": "मिलेट मिक्स", "ta": "மில்லட் மிக்ஸ்"}
+    }
+  ]
+}

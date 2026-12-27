@@ -1,0 +1,12 @@
+{
+  "name": "regional-content",
+  "version": "0.1.0",
+  "private": true,
+  "description": "E2E tests for the regional-content review desk (the app itself is Python).",
+  "scripts": {
+    "e2e": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0"
+  }
+}

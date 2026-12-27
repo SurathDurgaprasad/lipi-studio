@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+test-results/
+playwright-report/
+e2e/.tmp/
+data/
+.env
+*.tmp
+output/
+.wrangler/
