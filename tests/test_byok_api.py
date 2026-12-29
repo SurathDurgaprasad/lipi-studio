@@ -102,10 +102,10 @@ def test_cors_preflight_from_github_pages(tmp_path):
     assert "Access-Control-Allow-Origin" not in c.get("/api/health", headers={"Origin": "https://evil.example"}).headers
 
 
-def test_security_headers_allow_hugging_face_framing_only(tmp_path):
+def test_security_headers_allow_self_framing_only(tmp_path):
     r = make(tmp_path).get("/api/health")
     assert r.headers["X-Content-Type-Options"] == "nosniff"
-    assert "frame-ancestors 'self' https://huggingface.co" in r.headers["Content-Security-Policy"]
+    assert r.headers["Content-Security-Policy"] == "frame-ancestors 'self'"
     assert r.headers["Cache-Control"] == "no-store"
 
 

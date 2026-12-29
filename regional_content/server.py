@@ -51,9 +51,8 @@ def create_app(store_path: str | os.PathLike | None = None, env: Mapping[str, st
     def security_headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        # Hugging Face shows a Space inside a frame on huggingface.co; nothing else may frame it.
-        resp.headers.setdefault("Content-Security-Policy",
-                                "frame-ancestors 'self' https://huggingface.co https://*.hf.space")
+        # Only the desk itself may frame its pages.
+        resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
         if request.path.startswith("/api/"):
             resp.headers.setdefault("Cache-Control", "no-store")
             for k, v in byok.cors_headers(request.headers.get("Origin"), env).items():

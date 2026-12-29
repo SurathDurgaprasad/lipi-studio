@@ -1,7 +1,7 @@
 # Publishes the review desk's front end (regional_content/static) to GitHub Pages.
 # The page needs a Lipi Studio server for drafts, reviews and exports: set the repository variable
-# LIPI_API_BASE (Settings > Secrets and variables > Actions > Variables) to the Space's URL, for example
-# https://your-name-lipi-studio.hf.space, and it is written into static/config.js. Without it the page
+# LIPI_API_BASE (Settings > Secrets and variables > Actions > Variables) to the Render service's URL, for example
+# https://lipi-studio.onrender.com, and it is written into static/config.js. Without it the page
 # shows the sample lines and explains how to run the server.
 name: pages
 on:

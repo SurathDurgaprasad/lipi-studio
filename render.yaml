@@ -1,0 +1,19 @@
+# Render Blueprint: the Lipi Studio review desk and API as one free Docker web service.
+# Free instance: 0.1 CPU, 512 MB RAM, no card needed. It sleeps after 15 minutes without traffic (about a minute
+# to wake) and has no persistent disk, so projects are lost on restart, redeploy or sleep. Export what you approve.
+# No secrets here: visitors bring their own Claude key in the page. Never add ANTHROPIC_API_KEY to this service.
+services:
+  - type: web
+    name: lipi-studio
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: LIPI_PUBLIC
+        value: "1"
+      - key: LIPI_MAX_PROJECTS
+        value: "300"
+      - key: USE_SERVER_KEY
+        value: "0"
