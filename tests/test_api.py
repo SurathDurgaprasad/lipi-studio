@@ -28,7 +28,8 @@ def project_id(client, sample_brief_dict):
 
 def test_health(client):
     r = client.get("/api/health")
-    assert r.get_json() == {"ok": True, "anthropic_key_configured": False, "hosted": False}
+    assert r.get_json() == {"ok": True, "bring_your_own_key": True, "key_header": "X-Anthropic-Key",
+                            "server_key": False, "public": False}
 
 
 def test_sample_brief_endpoint(client):
@@ -53,7 +54,7 @@ def test_create_project_invalid_brief_returns_400(client):
 def test_create_project_anthropic_without_key_returns_400(client, sample_brief_dict):
     r = client.post("/api/projects", json={"brief": sample_brief_dict, "provider": "anthropic"})
     assert r.status_code == 400
-    assert "ANTHROPIC_API_KEY" in r.get_json()["error"]
+    assert "Add your Claude API key" in r.get_json()["error"]
 
 
 def test_list_projects(client, project_id):
@@ -143,3 +144,20 @@ def test_index_page_served_with_native_review_badge(client):
     assert r.status_code == 200
     html = r.data.decode("utf-8")
     assert "needs native review" in html
+    assert "Free and open source" in html and "Your Claude API key" in html
+    for word in ("pricing", "access code", "/month"):
+        assert word not in html.lower()
+
+
+def test_old_pricing_page_is_gone(client):
+    assert client.get("/pricing").status_code == 404
+    assert client.get("/api/plans").status_code == 404
+
+
+def test_static_files_referenced_by_the_page_exist(client):
+    import re
+    html = client.get("/").data.decode("utf-8")
+    refs = re.findall(r'(?:src|href)="(static/[^"]+)"', html)
+    assert {"static/app.css", "static/app.js", "static/config.js"} <= set(refs)
+    for ref in refs:
+        assert client.get("/" + ref).status_code == 200, ref

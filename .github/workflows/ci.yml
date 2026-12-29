@@ -15,6 +15,8 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install -r requirements.txt
       - run: .venv/bin/python -m pytest tests -q
+      - name: Front-end scripts parse
+        run: for f in regional_content/static/*.js e2e/*.js; do node --check "$f"; done
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,11 +28,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t regional-content .
-      - name: Smoke-test the image in hosted mode
+      - run: docker build -t lipi-studio .
+      - name: Smoke-test the image as a public server (no key, template mode)
         run: |
-          docker run -d --name rc -p 8000:8000 -e LIPI_HOSTED=1 -e LIPI_CODE_PEPPER=ci-only-pepper-0123456789 regional-content
-          for i in $(seq 1 30); do curl -fsS http://localhost:8000/api/health && break; sleep 1; done
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/projects)" = 401
-          curl -fsS http://localhost:8000/api/plans | grep -q studio
+          docker run -d --name rc -p 7860:7860 lipi-studio
+          for i in $(seq 1 30); do curl -fsS http://localhost:7860/api/health && break; sleep 1; done
+          curl -fsS http://localhost:7860/api/health | grep -Eq '"server_key": ?false'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:7860/api/projects)" = 400
+          curl -fsS -H 'X-Lipi-Workspace: ci-smoke-workspace-0001' http://localhost:7860/api/projects | grep -q '\[\]'
+          curl -fsS -X OPTIONS -D - -o /dev/null -H 'Origin: https://surathdurgaprasad.github.io' \
+            -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: x-anthropic-key' \
+            http://localhost:7860/api/projects | grep -qi 'access-control-allow-origin: https://surathdurgaprasad.github.io'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:7860/pricing)" = 404
+          test "$(docker exec rc id -u)" = 1000
           docker rm -f rc

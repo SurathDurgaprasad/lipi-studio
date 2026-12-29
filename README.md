@@ -1,94 +1,105 @@
-# regional-content
+# Lipi Studio
 
-A local tool that turns an English content brief into Telugu, Hindi and Tamil copy, then makes a person
-approve it line by line before anything can be exported.
+**Write one brief in English. Get it in Telugu, Hindi and Tamil, and approve it line by line before anything
+exports.** Free and open source (MIT), no accounts.
 
-- **Input:** an English brief (topic, audience, tone, format, product, key facts, call to action, banned
-  words, and a glossary of brand terms that must stay in English or use a fixed translation).
-- **Generation:** a provider interface with two providers:
-  - `demo`: offline and deterministic, built on a small phrase bank. Works without any key.
-  - `anthropic`: Claude through the Anthropic Python SDK (model `claude-opus-5-5` by default, key from
-    `ANTHROPIC_API_KEY`). Uses structured JSON output and the server-side refusal fallback.
-- **Segmented output:** one line per idea (headline, each key fact, CTA). Each line has the English source,
-  the translation, an English back-translation, the language and a status
-  (`pending`, `approved`, `rejected`, `edited`).
-- **Quality checks per line:** script (Telugu / Devanagari / Tamil, with stray Latin flagged except glossary
-  terms, emails and URLs), glossary enforcement, banned words, numbers/dates/prices preserved exactly, and a
-  per-line length limit for the format.
-- **Review UI:** a local web page with a table per language, approve / reject / inline edit / comment per
-  line, a progress bar and per-line status ribbon, filters and keyboard shortcuts. State is saved in a local
-  JSON file.
-- **Export:** only approved lines, as docx, xlsx, CSV, JSON or plain text, with the review log (who did what,
-  when). Export is blocked while any line is pending or edited-but-unapproved, unless you ask for a partial
-  export.
-- **Blind read-back (optional):** with `REGIONAL_CONTENT_READBACK=blind`, the Claude provider makes one more
-  call per language that sees only the translated lines, never the English, and writes what they actually say.
-  A drift in meaning then shows up as a difference the reviewer can see. (From the cloud build's read-back stage.)
-- **Hosted mode (optional):** `LIPI_HOSTED=1` adds client access codes, per-client projects and monthly plan
-  limits (Starter, Studio, Agency), a `/pricing` page, a Docker image and a Render Blueprint. See
-  [HOSTING.md](HOSTING.md). Without it the app is the local, single-user review desk described below.
+<!-- Add a screenshot here: docs/screenshot.png (the review desk with a few approved lines). -->
+
+**Live demo:** coming soon (link placeholder).
+
+## What it does
+
+Lipi Studio is a review desk for regional-language marketing copy. You write an English content brief; it drafts
+each idea as one line in Telugu, Hindi and Tamil, puts an English reading (back-translation) beside every line, and
+checks each line automatically. A person approves, rejects, edits or comments on every line, and only approved
+lines can be exported.
 
 All Telugu, Hindi and Tamil text in this repository was drafted by an AI assistant. It is listed in
-[NATIVE_REVIEW.md](NATIVE_REVIEW.md) and needs native-speaker review. The sample brand (Zentarra), phone
+[NATIVE_REVIEW.md](NATIVE_REVIEW.md) and needs native-speaker review. The sample brand (Zentarra), its phone
 number and email are invented.
 
-## Setup (built on Windows 11, Python 3.14, Node 24)
+## Features
+
+- **Brief in, lines out.** Topic, audience, tone, format, product, key facts, call to action, banned words, and a
+  glossary of brand terms that stay in English or use a fixed translation. One line per idea (headline, each key
+  fact, CTA), each with the English source, the translation, an English back-translation and a status
+  (`pending`, `approved`, `rejected`, `edited`).
+- **Two ways to draft.**
+  - *Template mode* (no key): an offline, deterministic phrase bank. It covers the sample brief's sentence
+    patterns; other lines get a clearly marked fallback.
+  - *Claude* (your own API key): Claude through the Anthropic Python SDK, model `claude-opus-5-5` by default,
+    with structured JSON output and the server-side refusal fallback.
+- **Checks on every line:** script (Telugu / Devanagari / Tamil, stray Latin flagged except glossary terms,
+  emails and URLs), glossary enforcement, banned words, numbers, dates and prices kept exactly, and a per-line
+  length limit for the format.
+- **Review desk:** a tab per language, approve / reject / inline edit / comment, a progress bar and a status
+  ribbon, filters and keyboard shortcuts (`j` / `k` move, `a` approve, `r` reject, `e` edit, `c` comment,
+  `Ctrl+Enter` save an edit, `Esc` cancel).
+- **Export only what was approved:** docx, xlsx, CSV, JSON or plain text, with the review log. Export is blocked
+  while any line is pending or edited-but-unapproved, unless you ask for a partial export.
+- **Blind read-back (optional):** with `REGIONAL_CONTENT_READBACK=blind`, Claude makes one more call per language
+  that sees only the translated lines, never the English, and writes what they actually say, so a drift in
+  meaning shows up as a difference the reviewer can see.
+- **Command line** for generating, checking status and exporting.
+
+## Bring your own Claude key
+
+AI drafting uses **your** Anthropic API key, so a public copy of Lipi Studio costs its host nothing.
+
+- In the page, choose **Template mode** (top right) or **Add your Claude key**. Paste a key from
+  [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys) and choose **Save key**.
+- The key stays in your browser: `sessionStorage` (forgotten when the tab closes) by default, `localStorage` if you
+  tick **Remember on this device**. **Remove key** forgets it.
+- It is sent only with your own AI requests (**Generate draft** with Claude), in the `X-Anthropic-Key` header,
+  never in a URL. The server builds an Anthropic client for that one request and drops it: the key is never
+  stored, logged or sent back. SDK errors are reported by kind, never with their raw text.
+- Usage is billed to your own Anthropic account.
+- Without a key the app runs in template mode and says so: "Template mode: add your Claude key for AI-written
+  results."
+- A server-wide `ANTHROPIC_API_KEY` is used by the command line. The web app ignores it unless the person running
+  the server opts in with `USE_SERVER_KEY=1` (or `serve --use-server-key`), which is meant for your own computer,
+  never for a public server.
+
+## Run it locally
+
+Python 3.13 or newer (tested on 3.13 and 3.14).
+
+```bash
+# Linux / macOS
+git clone https://github.com/SurathDurgaprasad/lipi-studio
+cd lipi-studio
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m regional_content serve          # http://127.0.0.1:8765
+```
 
 ```powershell
 # Windows
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-npm install            # only needed for the Playwright e2e test
-```
-
-```bash
-# Linux / macOS
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-npm install                       # only needed for the Playwright e2e test
-npx playwright install chromium   # only where no matching Chromium is installed yet
-```
-
-On Linux/macOS use `.venv/bin/python` wherever this README says `.venv\Scripts\python`.
-
-Playwright's Chromium must already be installed (this project pins `@playwright/test` 1.62.0, which uses
-chromium-1234). Do not run `playwright install` here.
-
-## Usage
-
-### Web app
-
-```powershell
-.venv\Scripts\python -m regional_content serve          # http://127.0.0.1:8765
+.venv\Scripts\python -m regional_content serve
 ```
 
 1. Type your name in **Reviewing as** (it goes into the review log).
-2. Edit the sample brief in the form, or as JSON under **Edit the brief as code** (fixed glossary
-   translations are set there), pick a provider, and choose **Generate draft**.
-3. Review each language tab. Approve, reject, edit inline (and give the English meaning of your edit), or
-   comment. Filters: All, Pending, Edited, Approved, Rejected, Has issues.
-4. Export from the panel at the bottom. If lines are still pending you get a message saying how many and in
-   which language; tick **Export only the approved lines now** for a partial export.
+2. Edit the sample brief in the form, or as JSON under **Edit the brief as code**, pick **Template phrase bank** or
+   **Claude, with your API key**, and choose **Generate draft**.
+3. Review each language tab, then export from the panel at the bottom.
 
-Keyboard: `j` / `k` move between lines, `a` approve, `r` reject, `e` edit, `c` comment,
-`Ctrl+Enter` save an edit, `Esc` cancel.
-
-Stop the server with `Ctrl+C`.
+Stop the server with `Ctrl+C`. To use a key from your environment instead of the page:
+`ANTHROPIC_API_KEY=... .venv/bin/python -m regional_content serve --use-server-key`.
 
 ### Command line
 
-```powershell
-.venv\Scripts\python -m regional_content generate examples\sample_brief.json --provider demo
-.venv\Scripts\python -m regional_content status <project-id>
-.venv\Scripts\python -m regional_content export <project-id> --format docx --out out\copy.docx
-.venv\Scripts\python -m regional_content export <project-id> --format csv --out out\copy.csv --allow-partial
+```bash
+.venv/bin/python -m regional_content generate examples/sample_brief.json --provider demo
+.venv/bin/python -m regional_content status <project-id>
+.venv/bin/python -m regional_content export <project-id> --format docx --out out/copy.docx
+.venv/bin/python -m regional_content export <project-id> --format csv --out out/copy.csv --allow-partial
 ```
 
-`export` exits with code 2 and prints the reason when export is blocked. `--store PATH` (before the command)
-uses a different JSON store.
-
-`--provider auto` (the default for `generate`) uses Claude when `ANTHROPIC_API_KEY` is set and the demo
-provider otherwise.
+`export` exits with code 2 and prints the reason when export is blocked. `--store PATH` (before the command) uses a
+different JSON store. `--provider auto` (the default for `generate`) uses Claude when `ANTHROPIC_API_KEY` is set and
+the template phrase bank otherwise.
 
 ### Brief format
 
@@ -107,36 +118,73 @@ See [examples/sample_brief.json](examples/sample_brief.json).
 Per-line length limits: social post 280, ad copy 125, product description 400, WhatsApp message 160 (one SMS
 segment), short article 600 characters.
 
+## Run the tests
+
+```bash
+.venv/bin/python -m pytest tests     # unit and API tests; no test makes a real network call
+npm install                          # only for the Playwright e2e test
+npx playwright install chromium      # only where no matching Chromium is installed yet
+npm run e2e
+```
+
+See [TESTING.md](TESTING.md) for what each suite covers.
+
+## Deploy for free
+
+Two free pieces, no card needed. Details in [HOSTING.md](HOSTING.md).
+
+- **Hugging Face Spaces (backend and page together).** The `Dockerfile` runs on a free CPU basic Space with the
+  Docker SDK. Create a Space, then run the **deploy-hf-space** workflow (Actions tab) with the `HF_TOKEN` secret and
+  the `HF_SPACE` variable set; it uses [hf-space/README.md](hf-space/README.md) as the Space's README. The Space
+  starts as a public server: no account, each browser sees only its own projects, template mode unless the
+  visitor adds their own key. A free Space's disk is not persistent, so projects are lost on restart.
+- **GitHub Pages (front end only, optional).** [.github/workflows/pages.yml](.github/workflows/pages.yml) publishes
+  `regional_content/static/` once the repository is public. Set the repository variable `LIPI_API_BASE` to the
+  Space's URL (for example `https://your-name-lipi-studio.hf.space`) and it is written into `static/config.js`.
+
+### Front-end settings (`regional_content/static/config.js`)
+
+```js
+window.LIPI_CONFIG = { apiBase: "" };   // "" = same server; or "https://your-name-lipi-studio.hf.space"
+```
+
+The API allows calls from `https://surathdurgaprasad.github.io` and `localhost`; add more origins with
+`LIPI_CORS_ORIGINS`.
+
 ## Environment variables
 
-| Variable | Needed for | Default |
+| Variable | Used for | Default |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | the `anthropic` provider only | unset (demo provider is used) |
+| `ANTHROPIC_API_KEY` | the command line; the web app only with `USE_SERVER_KEY=1` | unset |
+| `USE_SERVER_KEY` | `1` lets the web app use `ANTHROPIC_API_KEY` for every visitor (own computer only) | off |
 | `REGIONAL_CONTENT_MODEL` | overriding the Claude model | `claude-opus-5-5` |
 | `REGIONAL_CONTENT_STORE` | a different store file | `data/store.json` |
-| `REGIONAL_CONTENT_READBACK` | `blind`: read each language back without the English source | unset (one call) |
-| `LIPI_HOSTED`, `LIPI_CODE_PEPPER`, `LIPI_ADMIN_TOKEN` | hosted mode only, see [HOSTING.md](HOSTING.md) | unset (no sign-in) |
+| `REGIONAL_CONTENT_READBACK` | `blind`: read each language back without the English source | unset |
+| `LIPI_PUBLIC` | `1`: each browser sees only its own projects (set in the Docker image) | off |
+| `LIPI_MAX_PROJECTS` | projects a public server keeps, oldest dropped first | 300 when public |
+| `LIPI_CORS_ORIGINS` | extra origins allowed to call the API, comma-separated | none |
 
-Set them in your shell; the app does not read `.env` files. [.env.example](.env.example) lists the names
-with placeholders. No secret is stored in the code.
+Set them in your shell; the app does not read `.env` files. [.env.example](.env.example) lists the names. No secret
+is stored in the code.
 
-## Architecture
+## Project structure
 
 ```
 regional_content/
   models.py       Brief, GlossaryEntry, Issue; brief validation; language metadata
   checks.py       script, numbers, glossary, banned-word and length checks
-  phrase_bank.py  demo phrase bank (regex templates with slots) and fallback markers
-  providers.py    Provider protocol, DemoProvider, AnthropicProvider (optional blind read-back), get_provider()
-  accounts.py     hosted mode: plans, access codes (hashed), sign-in, monthly limits
+  phrase_bank.py  template-mode phrase bank (regex templates with slots) and fallback markers
+  providers.py    Provider protocol, DemoProvider (template mode), AnthropicProvider (optional blind read-back)
+  byok.py         bring-your-own-key header, provider choice, CORS, per-browser workspaces
   review.py       project creation, approval state machine, comments, progress, review log
   store.py        JSON file store (atomic writes, one lock)
   export.py       export gate and the docx / xlsx / csv / json / txt writers
-  server.py       Flask app: JSON API + static front end (+ sign-in and admin endpoints in hosted mode)
-  cli.py          generate / status / export / serve / add-client / clients / set-active
-  static/         index.html, pricing.html, app.css, app.js (vanilla JS, no build step)
+  server.py       Flask app: JSON API + static front end
+  cli.py          generate / status / export / serve
+  static/         index.html, app.css, app.js, config.js (vanilla JS, no build step)
 tests/            pytest unit and API tests
 e2e/              Playwright test and the throwaway server it starts
+hf-space/         README with the Hugging Face Space settings
 scripts/          make_sample_export.py rebuilds examples/sample_export/
 examples/         sample brief and a sample export in all five formats
 ```
@@ -150,31 +198,21 @@ examples/         sample brief and a sample export in all five formats
 | approved | | rejected | edited (needs re-approval) | pending |
 | rejected | | | edited | pending |
 
-Every action and comment is appended to the project's log with the reviewer and a UTC timestamp. An edit
-re-runs the checks; if the reviewer does not give a new back-translation, the old one is flagged as stale.
+Every action and comment is appended to the project's log with the reviewer and a UTC timestamp.
 
-**Export gate:** blocked while any line is `pending` or `edited`. Rejected lines are left out and do not
-block. With `allow_partial`, only approved lines are exported and the export says it is partial. Nothing is
-exported if no line is approved.
+**API** (all JSON): `GET /api/health`, `GET /api/meta`, `GET /api/sample-brief`, `GET|POST /api/projects`
+(`POST` takes the optional `X-Anthropic-Key` header), `GET /api/projects/<id>`,
+`POST /api/projects/<id>/lines/<line>/action` (`approve`, `reject`, `edit`, `reset`; `reviewer` required),
+`POST /api/projects/<id>/lines/<line>/comment`, `GET /api/projects/<id>/export?format=docx&allow_partial=1`
+(409 with a message when blocked). On a public server the `/api/projects` calls carry `X-Lipi-Workspace`, a random
+id the page makes for each browser.
 
-**API** (all JSON): `GET /api/health`, `GET /api/meta`, `GET /api/sample-brief`, `GET|POST /api/projects`,
-`GET /api/projects/<id>`, `POST /api/projects/<id>/lines/<line>/action` (`approve`, `reject`, `edit`,
-`reset`; `reviewer` required), `POST /api/projects/<id>/lines/<line>/comment`,
-`GET /api/projects/<id>/export?format=docx&allow_partial=1` (409 with a message when blocked),
-`GET /api/plans`, `GET /api/me`. Hosted mode adds `POST /api/admin/clients` and
-`POST /api/admin/clients/<id>/active` (admin token), and every non-public call needs an access code.
+## Contributing
 
-Office files are written with `python-docx` and `openpyxl` so the whole app stays in Python.
+Contributions are welcome, especially from native speakers of Telugu, Hindi and Tamil:
+[NATIVE_REVIEW.md](NATIVE_REVIEW.md) lists every string that still needs a native speaker's review. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-## From the cloud build (`origin/main`)
+## Licence
 
-That build (Node, Cloudflare Worker and D1) is joined into this branch's history. Carried over: plans and
-prices, access codes and monthly limits, the blind read-back idea, a pricing page, and the hosting plan (now a
-Docker image and a Render Blueprint, see [HOSTING.md](HOSTING.md)). Not carried over: its content-pack
-format (2 social posts, an article, 3 product descriptions and 2 WhatsApp messages per brief), its hand-written
-Ammamma's Millet Kitchen sample pack (24 Telugu, Hindi and Tamil lines that would need their own native
-review), Markdown export, and the Worker/D1 code, which cannot run this Python app.
-
-## Tests
-
-See [TESTING.md](TESTING.md).
+[MIT](LICENSE), Copyright (c) 2026 Surath Durgaprasad.

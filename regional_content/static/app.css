@@ -1,5 +1,5 @@
 /* Lipi Studio: palm-leaf and festival-thread palette (haldi, kumkum, mango leaf, peacock) on parchment.
-   Shared by the review desk (index.html) and the plans page (pricing.html). */
+   The review desk, its free and open-source section and the Claude key dialog. */
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 
@@ -80,9 +80,9 @@ kbd { font-family: var(--sans); font-weight: 700; font-size: 0.85em; border: 1.5
 .reviewer, .picker { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; font-weight: 700; color: var(--ink2); }
 .reviewer input { width: 13rem; }
 .picker select { max-width: 22rem; }
-a.plans-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 999px;
+a.nav-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 999px;
   font-weight: 700; text-underline-offset: 4px; }
-a.plans-link:hover { background: var(--bg3); }
+a.nav-link:hover { background: var(--bg3); }
 
 /* form controls */
 input, textarea, select { width: 100%; font: 400 1.0625rem/1.5 var(--sans); color: var(--ink); background: var(--bg2);
@@ -341,36 +341,63 @@ td .actions .reject { border-color: var(--kumkum); color: var(--kumkum); }
 
 .foot { padding-block: 24px 40px; color: var(--ink2); border-top: 1.5px solid var(--line); }
 .foot p { max-width: 80ch; }
+.foot p + p { margin-top: 8px; }
 
-/* ---------- plans page (/pricing) ---------- */
-.pricing-hero { padding-block: clamp(20px, 4vw, 48px) clamp(24px, 4vw, 40px); }
-.pricing-hero h2 { font-size: clamp(2rem, 4.5vw, 3.6rem); line-height: 1.05; max-width: 18ch; }
-.pricing-hero .lede { max-width: 60ch; }
-.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: center;
-  list-style: none; padding: 0; margin: 8px 0 18px; }
-.plan { padding: 24px; border-radius: var(--r-big); border: 1.5px solid var(--line); background: var(--bg2); }
-.plan.pick { background: var(--ink); color: var(--bg); border-color: var(--ink); padding-block: 34px; }
-.plan .pickline { display: inline-block; margin-bottom: 10px; padding: 2px 12px; border-radius: 999px; background: var(--haldi);
-  color: #24180E; font-weight: 700; font-size: 0.95rem; }
-.plan h3 { font-size: 1.5rem; }
-.price { font-size: 2.6rem; font-weight: 800; margin: 10px 0 6px; line-height: 1.1; }
-.price small { font-size: 1rem; font-weight: 500; }
-.plan ul { margin: 14px 0 0; padding-left: 1.1em; }
-.plan li { margin: 6px 0; }
-.plans-note { margin-bottom: clamp(32px, 5vw, 56px); }
-.quality { background: var(--ink); color: var(--bg); padding-block: clamp(40px, 6vw, 80px); }
-.quality h2 { max-width: 22ch; }
-.qcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; margin-top: 20px; }
-.qcols p { max-width: 58ch; }
-.quality .btn.solid { margin-top: 26px; }
-.quality :focus-visible { outline-color: var(--haldi); }
+/* ---------- your Claude key: header pill, mode line under Generate, dialog ---------- */
+.key-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--bg2); font: 700 0.98rem var(--sans); }
+.key-pill:hover { border-color: var(--ink); }
+.key-pill .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--haldi); box-shadow: 0 0 0 3px var(--tint-wait); }
+.key-pill[data-mode="key"] .dot, .key-pill[data-mode="server"] .dot { background: var(--mango); box-shadow: 0 0 0 3px var(--tint-ok); }
+.mode-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 14px; padding: 6px 0 6px 14px;
+  border-left: 4px solid var(--haldi); color: var(--haldi-ink); font-weight: 600; max-width: 90ch; }
+.mode-line[data-mode="key"] { border-left-color: var(--mango); color: var(--mango); }
+.mode-line .textlink, .oss .textlink { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; }
+.key-status { font-weight: 800; padding: 2px 12px; border-radius: 999px; align-self: flex-start;
+  background: var(--tint-wait); color: var(--haldi-ink); }
+.key-status[data-mode="key"], .key-status[data-mode="server"] { background: var(--tint-ok); color: var(--mango); }
+.key-dialog .remember { margin-top: 6px; }
+.key-dialog .hint a { font-weight: 700; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.key-dialog input[aria-invalid="true"] { border-color: var(--kumkum); }
+
+.no-server { margin-bottom: 24px; padding: 18px 22px; border-radius: var(--r-mid); background: var(--bg2);
+  border: 1.5px solid var(--line); border-left: 6px solid var(--haldi); }
+.no-server h2 { font-size: 1.35rem; margin-bottom: 6px; }
+.no-server p { max-width: 80ch; }
+
+/* ---------- free and open source (ink band at the end of the page) ---------- */
+.oss { background: var(--ink); color: var(--bg); padding-block: clamp(44px, 6vw, 84px); scroll-margin-top: 0; }
+.oss :focus-visible { outline-color: var(--haldi); }
+.oss .lede { color: color-mix(in srgb, var(--bg) 82%, var(--ink)); max-width: 54ch; }
+.oss-head h2 { font-size: clamp(2rem, 4.5vw, 3.6rem); line-height: 1.05; max-width: 18ch; }
+.oss .btn.ghost { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 45%, var(--ink)); }
+.oss .btn.ghost:hover:not(:disabled) { border-color: var(--bg); }
+.oss .btn.solid .ic { stroke-width: 2; }
+.oss-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 44px);
+  margin-top: clamp(32px, 4vw, 52px); padding-top: clamp(24px, 3vw, 36px);
+  border-top: 1.5px solid color-mix(in srgb, var(--bg) 25%, var(--ink)); }
+.oss-part { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.oss-part h3 { font-size: 1.4rem; }
+.oss-part p { max-width: 46ch; }
+.oss .hint { color: color-mix(in srgb, var(--bg) 70%, var(--ink)); }
+.gets { margin: 0; padding: 0; list-style: none; }
+.gets li { position: relative; padding-left: 26px; margin: 0 0 10px; }
+.gets li::before { content: ""; position: absolute; left: 4px; top: 0.35em; width: 0.45em; height: 0.8em;
+  border: solid var(--haldi); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+/* the palm leaf from the opening screen, now holding the commands */
+.leaf.terminal { align-self: stretch; display: block; padding: 18px clamp(30px, 4vw, 48px); border-radius: 26px;
+  color: var(--ink); }
+.leaf.terminal::before, .leaf.terminal::after { top: 26px; margin-top: 0; }
+.leaf.terminal::before { left: 12px; }
+.leaf.terminal::after { right: 12px; }
+.terminal pre { margin: 0; overflow-x: auto; white-space: pre; font: 0.95rem/1.75 var(--mono); }
 
 @media (max-width: 1000px) {
   .hero-top { grid-template-columns: minmax(0, 1fr); }
   .letters { order: -1; justify-content: flex-start; font-size: clamp(5rem, 24vw, 9rem); }
   .brief-grid { grid-template-columns: minmax(0, 1fr); }
   .summary { position: static; }
-  .plans, .qcols { grid-template-columns: minmax(0, 1fr); }
+  .oss-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* below 900px each line becomes a card */

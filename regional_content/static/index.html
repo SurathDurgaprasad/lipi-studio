@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lipi Studio | Regional Content review desk</title>
-  <meta name="claude:search" content="Lipi Studio review desk: write one English brief and get Telugu, Hindi and Tamil drafts, one line per idea, each with an English back-translation and automatic checks for script, numbers, brand terms, banned words and length. A reviewer approves, rejects, edits or comments on every line, and only approved lines export to Word, Excel, CSV, JSON or plain text.">
+  <meta name="claude:search" content="Lipi Studio, a free and open-source review desk: write one English brief and get Telugu, Hindi and Tamil drafts, one line per idea, each with an English back-translation and automatic checks for script, numbers, brand terms, banned words and length. A reviewer approves, rejects, edits or comments on every line, and only approved lines export to Word, Excel, CSV, JSON or plain text. AI drafts use your own Claude API key; without one it runs in template mode.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,400&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Serif+Devanagari:wght@500;600;800&family=Noto+Serif+Tamil:wght@500;600;800&family=Noto+Serif+Telugu:wght@500;600;800&display=swap">
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="static/app.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to the review desk</a>
   <div class="toran" aria-hidden="true"></div>
   <header class="top wrap">
     <div class="brand">
-      <a class="brand-name" href="/"><span class="mark" lang="te" aria-hidden="true">లి</span><h1>Lipi Studio</h1></a>
+      <a class="brand-name" href="./"><span class="mark" lang="te" aria-hidden="true">లి</span><h1>Lipi Studio</h1></a>
       <p class="sub" id="project-title">English brief to Telugu, Hindi and Tamil, approved line by line</p>
     </div>
     <div class="top-controls">
@@ -26,7 +26,9 @@
         <select id="project-picker" aria-label="Open a project"></select>
       </label>
       <button id="new-brief-btn" class="btn ghost small" type="button">New brief</button>
-      <a class="plans-link" href="/pricing">Plans</a>
+      <button id="key-btn" class="key-pill" type="button" aria-haspopup="dialog" data-testid="key-button">
+        <span class="dot" aria-hidden="true"></span><span id="key-pill-text">Template mode</span><span class="vh">: change your Claude API key</span></button>
+      <a class="nav-link" href="#open-source">Open source</a>
     </div>
   </header>
 
@@ -38,7 +40,7 @@
           <p class="lede">Every line comes with an English reading and checks for numbers, prices, brand terms and
             banned words. You approve it line by line, and only approved lines export.</p>
           <p class="ctas"><a class="btn solid" href="#brief-panel" id="hero-start">Start from the sample brief</a>
-            <a class="textlink" href="/pricing">See plans</a></p>
+            <a class="textlink" href="#open-source">Free and open source</a></p>
         </div>
         <div class="letters" aria-hidden="true"><span class="serif" lang="te" data-l="te">అ</span><span class="serif" lang="hi" data-l="hi">अ</span><span class="serif" lang="ta" data-l="ta">அ</span></div>
       </div>
@@ -63,6 +65,13 @@
     </section>
 
     <div class="wrap desk">
+      <section id="no-server" class="no-server" aria-labelledby="no-server-h" hidden>
+        <h2 id="no-server-h">The review desk needs its server</h2>
+        <p>This page is the front end only. Drafts, reviews and exports run on a small Python server: start one on
+          your computer (commands below, under <a href="#open-source">Run it yourself</a>), or set
+          <code>apiBase</code> in <code>static/config.js</code> to a Lipi Studio server, such as a free Hugging Face
+          Space. The sample lines above work without it.</p>
+      </section>
       <ol class="stepper" id="stepper" aria-label="Where you are">
         <li data-step="brief"><i aria-hidden="true">1</i>Brief</li>
         <li data-step="draft"><i aria-hidden="true">2</i>Draft</li>
@@ -150,14 +159,17 @@
 
         <div class="actions">
           <label class="provider">Generate with
-            <select id="provider">
-              <option value="demo">Demo phrase bank (offline)</option>
-              <option value="anthropic">Claude (needs ANTHROPIC_API_KEY)</option>
+            <select id="provider" aria-describedby="mode-line">
+              <option value="demo">Template phrase bank (offline, no key)</option>
+              <option value="anthropic">Claude, with your API key</option>
             </select>
           </label>
           <button id="generate-btn" class="btn solid" type="button" data-testid="generate">Generate draft</button>
           <button id="cancel-brief-btn" class="btn ghost" type="button">Cancel</button>
         </div>
+        <p class="mode-line" id="mode-line" data-mode="template" data-testid="mode-line" aria-live="polite">
+          <span id="mode-text">Template mode: add your Claude key for AI-written results.</span>
+          <button type="button" class="textlink" id="mode-key-btn" aria-haspopup="dialog">Add your Claude key</button></p>
         <p id="brief-error" class="error" role="alert" hidden></p>
       </section>
 
@@ -218,28 +230,88 @@
         </section>
       </section>
     </div>
+    <section id="open-source" class="oss" aria-labelledby="oss-h">
+      <div class="wrap">
+        <div class="oss-head">
+          <h2 id="oss-h">Free and open source</h2>
+          <p class="lede">Lipi Studio costs nothing and has no accounts. The code is MIT-licensed: read it, run it on
+            your own computer, change it for your team.</p>
+          <p class="ctas"><a class="btn solid" href="https://github.com/SurathDurgaprasad/lipi-studio" rel="noopener"
+              data-testid="star-github"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>
+              Star on GitHub</a>
+            <a class="btn ghost" href="#brief-panel" id="oss-start">Try it free with the sample brief</a></p>
+        </div>
+
+        <div class="oss-grid">
+          <div class="oss-part">
+            <h3>What you get</h3>
+            <ul class="gets">
+              <li>Telugu, Hindi and Tamil drafts from one English brief, one line per idea</li>
+              <li>An English reading beside every line, so you can check meaning without reading the script</li>
+              <li>Checks for script, numbers and prices, brand terms, banned words and length</li>
+              <li>Approve, reject, edit and comment line by line, with a review log</li>
+              <li>Export approved lines to Word, Excel, CSV, JSON or plain text</li>
+            </ul>
+          </div>
+
+          <div class="oss-part">
+            <h3>Run it yourself in 2 minutes</h3>
+            <p class="hint">Python 3.13 or newer. Opens on <code>http://127.0.0.1:8765</code>.</p>
+            <div class="leaf terminal" aria-label="Commands to run Lipi Studio on your computer">
+              <pre><code>git clone https://github.com/SurathDurgaprasad/lipi-studio
+cd lipi-studio
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m regional_content serve</code></pre>
+            </div>
+            <button type="button" class="btn ghost small" id="copy-cmds">Copy commands</button>
+          </div>
+
+          <div class="oss-part">
+            <h3>Bring your own Claude key</h3>
+            <p>Without a key you are in template mode: drafts come from a small offline phrase bank. Add your own
+              Claude API key for AI-written drafts in any wording. Your key stays in this browser and is sent only
+              with your own AI requests. Usage is billed to your Anthropic account.</p>
+            <button type="button" class="btn ghost small" id="oss-key-btn" aria-haspopup="dialog">Add your Claude key</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="foot wrap">
     <p>All Telugu, Hindi and Tamil text in this tool was drafted by an AI assistant and needs a native speaker's
       review. The sample brand Zentarra, its phone number and email are invented.</p>
+    <p>Lipi Studio is free and open source under the MIT licence.
+      <a href="https://github.com/SurathDurgaprasad/lipi-studio" rel="noopener">Source code on GitHub</a>.</p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <dialog id="code-dialog" class="code-dialog" aria-labelledby="code-h">
-    <form method="dialog" id="code-form">
-      <h2 id="code-h">Sign in with your access code</h2>
-      <p id="code-msg" class="note"></p>
-      <label for="access-code">Access code</label>
-      <input id="access-code" type="password" autocomplete="current-password" spellcheck="false" placeholder="LIPI-XXXX-XXXX" aria-describedby="code-hint">
-      <span class="hint" id="code-hint">It looks like LIPI-XXXX-XXXX. It is kept for this browser tab only.</span>
+  <dialog id="key-dialog" class="code-dialog key-dialog" aria-labelledby="key-h" aria-describedby="key-note">
+    <form method="dialog" id="key-form" novalidate>
+      <h2 id="key-h">Your Claude API key</h2>
+      <p class="key-status" id="key-status" data-mode="template" aria-live="polite">Template mode</p>
+      <p class="note" id="key-note">Your key stays in this browser. It is sent only with your own AI requests and is
+        never stored on our server.</p>
+      <label for="api-key">API key</label>
+      <input id="api-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off"
+        aria-describedby="api-key-hint api-key-error" data-testid="api-key">
+      <span class="hint" id="api-key-hint">Starts with <code>sk-ant-</code>. Get a key at
+        <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com/settings/keys</a>.
+        Usage is billed to your own Anthropic account.</span>
+      <p class="inline-error" id="api-key-error" hidden></p>
+      <label class="partial remember"><input type="checkbox" id="api-key-remember" data-testid="api-key-remember">
+        Remember on this device</label>
+      <span class="hint">Unticked, the key is forgotten when you close this tab.</span>
       <div class="actions">
-        <button class="btn solid" type="submit" value="ok">Sign in</button>
-        <button class="btn ghost" type="submit" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn solid" type="submit" value="save" id="key-save" data-testid="api-key-save">Save key</button>
+        <button class="btn ghost" type="button" id="key-remove" data-testid="api-key-remove">Remove key</button>
+        <button class="btn ghost" type="submit" value="cancel" formnovalidate>Close</button>
       </div>
     </form>
   </dialog>
-  <script src="/static/app.js"></script>
+  <script src="static/config.js"></script>
+  <script src="static/app.js"></script>
 </body>
 </html>
