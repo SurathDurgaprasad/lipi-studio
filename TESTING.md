@@ -67,7 +67,16 @@ python3 -m pytest tests -q
 
 With Flask installed the suite has **121 tests** (97 + 17 + 7). Run `.venv/bin/python -m pytest tests` and
 `npm run e2e` after `pip install -r requirements.txt` and `npm install` to get the full count. The access-code
-prompt in `static/app.js` and the `/pricing` page have no browser test yet; the e2e test runs in local mode.
+dialog in `static/app.js` and the `/pricing` page have no browser test yet; the e2e test runs in local mode.
+
+## UI redesign (2026-12-29, branch `ui-redesign`)
+
+The review desk and `/pricing` were restyled to the Lipi Studio design (palette, Alegreya Sans with Noto Sans/Serif
+Telugu, Devanagari and Tamil, an opening screen before the first project, a brief form kept in step with the JSON,
+an in-page access-code dialog). Every id, `data-testid`, button name and text the e2e test uses was kept.
+On a Linux machine without Flask, `node_modules` or a browser: `python3 -m pytest tests -q` gave 97 passed, 2 skipped,
+the same as before the change, and `node --check regional_content/static/app.js` passed. The e2e test and the Flask
+API tests were not run, and the pages were not seen rendered in a browser.
 
 ## Manual checks done (2026-12-27)
 
