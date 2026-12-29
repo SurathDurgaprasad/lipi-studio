@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regional Content review desk</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Regional Content</h1>
+      <p class="sub" id="project-title">English brief to Telugu, Hindi and Tamil, approved line by line</p>
+    </div>
+    <div class="top-controls">
+      <label class="reviewer">Reviewing as
+        <input id="reviewer" type="text" autocomplete="off" placeholder="Your name" data-testid="reviewer">
+      </label>
+      <select id="project-picker" aria-label="Open a project"></select>
+      <button id="new-brief-btn" class="ghost" type="button">New brief</button>
+      <a class="ghost plans-link" href="/pricing">Plans</a>
+    </div>
+  </header>
+
+  <main>
+    <section id="brief-panel" class="brief-panel" hidden>
+      <h2>Start from a brief</h2>
+      <p class="hint">Paste or edit the brief as JSON. The sample uses an invented brand. Fields: topic, audience, tone,
+        format, product, key_facts, cta, languages, banned_words, glossary.</p>
+      <textarea id="brief-json" spellcheck="false" rows="18" aria-label="Brief JSON"></textarea>
+      <div class="row">
+        <label>Generate with
+          <select id="provider">
+            <option value="demo">Demo phrase bank (offline)</option>
+            <option value="anthropic">Claude (needs ANTHROPIC_API_KEY)</option>
+          </select>
+        </label>
+        <button id="generate-btn" class="primary" type="button" data-testid="generate">Generate draft</button>
+        <button id="cancel-brief-btn" class="ghost" type="button">Cancel</button>
+      </div>
+      <p id="brief-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section id="review" hidden>
+      <div class="ribbon-wrap">
+        <div id="ribbon" class="ribbon" role="list" aria-label="Line status, one segment per line"></div>
+        <p id="progress-text" class="progress-text" data-testid="progress-text"></p>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <nav id="lang-tabs" class="tabs" role="tablist" aria-label="Language"></nav>
+        <div class="filters" role="group" aria-label="Filter lines">
+          <button type="button" data-filter="all" class="chip active">All</button>
+          <button type="button" data-filter="pending" class="chip">Pending</button>
+          <button type="button" data-filter="edited" class="chip">Edited</button>
+          <button type="button" data-filter="approved" class="chip">Approved</button>
+          <button type="button" data-filter="rejected" class="chip">Rejected</button>
+          <button type="button" data-filter="issues" class="chip">Has issues</button>
+        </div>
+      </div>
+
+      <p class="legend"><span class="badge draft">Machine/draft translation, needs native review</span>
+        shows on every line until it is approved. Keys: <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>a</kbd> approve,
+        <kbd>r</kbd> reject, <kbd>e</kbd> edit, <kbd>c</kbd> comment, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save, <kbd>Esc</kbd> cancel.</p>
+
+      <table class="lines">
+        <thead>
+          <tr><th scope="col" class="num">Line</th><th scope="col">English source</th>
+            <th scope="col">Translation</th><th scope="col">Back-translation</th>
+            <th scope="col" class="act">Decision</th></tr>
+        </thead>
+        <tbody id="lines-body"></tbody>
+      </table>
+      <p id="empty-filter" class="empty" hidden>No lines match this filter. Choose All to see every line.</p>
+
+      <section class="export" aria-labelledby="export-h">
+        <h2 id="export-h">Export approved lines</h2>
+        <p id="export-status" class="export-status" data-testid="export-status"></p>
+        <label class="partial"><input type="checkbox" id="allow-partial"> Export only the approved lines now
+          (partial export)</label>
+        <div class="export-buttons">
+          <button type="button" data-export="docx">Word (.docx)</button>
+          <button type="button" data-export="xlsx">Excel (.xlsx)</button>
+          <button type="button" data-export="csv">CSV</button>
+          <button type="button" data-export="json">JSON</button>
+          <button type="button" data-export="txt">Plain text</button>
+        </div>
+        <p id="export-error" class="error" role="alert" data-testid="export-error" hidden></p>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

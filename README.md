@@ -1,81 +1,179 @@
-# Lipi Studio — AI regional language content studio (MVP)
+# regional-content
 
-A small business fills in one English brief and gets, in Telugu, Hindi and Tamil:
+A local tool that turns an English content brief into Telugu, Hindi and Tamil copy, then makes a person
+approve it line by line before anything can be exported.
 
-- 2 social posts (Instagram / Facebook) with hashtags
-- 1 short blog article
-- 3 product descriptions
-- 2 WhatsApp messages (a broadcast and an order confirmation)
+- **Input:** an English brief (topic, audience, tone, format, product, key facts, call to action, banned
+  words, and a glossary of brand terms that must stay in English or use a fixed translation).
+- **Generation:** a provider interface with two providers:
+  - `demo`: offline and deterministic, built on a small phrase bank. Works without any key.
+  - `anthropic`: Claude through the Anthropic Python SDK (model `claude-opus-5-5` by default, key from
+    `ANTHROPIC_API_KEY`). Uses structured JSON output and the server-side refusal fallback.
+- **Segmented output:** one line per idea (headline, each key fact, CTA). Each line has the English source,
+  the translation, an English back-translation, the language and a status
+  (`pending`, `approved`, `rejected`, `edited`).
+- **Quality checks per line:** script (Telugu / Devanagari / Tamil, with stray Latin flagged except glossary
+  terms, emails and URLs), glossary enforcement, banned words, numbers/dates/prices preserved exactly, and a
+  per-line length limit for the format.
+- **Review UI:** a local web page with a table per language, approve / reject / inline edit / comment per
+  line, a progress bar and per-line status ribbon, filters and keyboard shortcuts. State is saved in a local
+  JSON file.
+- **Export:** only approved lines, as docx, xlsx, CSV, JSON or plain text, with the review log (who did what,
+  when). Export is blocked while any line is pending or edited-but-unapproved, unless you ask for a partial
+  export.
+- **Blind read-back (optional):** with `REGIONAL_CONTENT_READBACK=blind`, the Claude provider makes one more
+  call per language that sees only the translated lines, never the English, and writes what they actually say.
+  A drift in meaning then shows up as a difference the reviewer can see. (From the cloud build's read-back stage.)
+- **Hosted mode (optional):** `LIPI_HOSTED=1` adds client access codes, per-client projects and monthly plan
+  limits (Starter, Studio, Agency), a `/pricing` page, a Docker image and a Render Blueprint. See
+  [HOSTING.md](HOSTING.md). Without it the app is the local, single-user review desk described below.
 
-Every line sits beside an **English reading** of what it actually says. The owner approves it, edits it, or sends it for native-speaker review. Only approved lines export (Markdown, CSV or JSON).
+All Telugu, Hindi and Tamil text in this repository was drafted by an AI assistant. It is listed in
+[NATIVE_REVIEW.md](NATIVE_REVIEW.md) and needs native-speaker review. The sample brand (Zentarra), phone
+number and email are invented.
 
-Target plan from the business list: **Studio, ₹3,999 a month × 10 clients**. Starter ₹1,499 and Agency ₹9,999 are shown too. All prices are proposals, not tested with customers.
+## Setup (built on Windows 11, Python 3.14, Node 24)
 
-The sample pack is for **Ammamma's Millet Kitchen, Vijayawada**, a fictional millet snack maker with a Sankranti gift box.
-
-## Language quality: read this first
-
-- The sample pack was **written by hand for this demo**, not by a model. It is careful but not native-checked. Lines with a specific doubt are marked `check` with the reason: 5 of the 24 lines (4 Tamil, 1 Hindi).
-- Tamil is the language I am least sure of. Several Tamil lines are marked `check` (for example ragi as கேழ்வரகு vs ராகி, and சோளம் meaning jowar vs maize in some areas).
-- **Before selling, get a native speaker of each language to review the sample pack** and the first month of client work. Budget for this as a real cost per piece.
-- The pack also shows the kind of thing a good localiser catches: Tamil copy says Pongal instead of Sankranti, and the Tamil posts warn that delivery doesn't reach Tamil Nadu.
-
-## How generation works (with an API key)
-
-`app/lib/prompts.js` builds three kinds of request, each with a JSON schema in `output_config.format` so the reply always renders:
-
-1. **Draft** — one call writes the English source items from the brief (or tidies English the business pasted in).
-2. **Localise** — one call per language, in parallel, rewrites the items for that language and region, with `confidence` (`good` / `check`) and notes.
-3. **Read back** — one call per language reads **only the target text** and writes a literal English reading. It never sees the English source, so a drift in meaning shows up as a visible difference.
-
-The brief is passed inside `<brief>` tags and treated as data. Facts, prices, placeholders like `[name]` and the keep-in-English list must survive unchanged; the tests check this on the sample pack.
-
-## Layout
-
+```powershell
+# Windows
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+npm install            # only needed for the Playwright e2e test
 ```
-app/                     static studio + landing page (no build step)
-  index.html styles.css app.js
-  lib/prompts.js         languages, plans, brief cleaning, system prompts, schemas, request builders
-  lib/sample-pack.js     the hand-written sample brief and pack
-  lib/export.js          Markdown / CSV / JSON export of approved lines
-server/core.js           the API, shared by both servers: stages, sign-in by access code, monthly quota, reviews
-server/server.mjs        local Node 22 server, in-memory store, no sign-in
-worker/index.js          Cloudflare Worker entry: static assets + /api/*
-worker/d1-store.js       the same store on Cloudflare D1
-db/schema.sql            D1 tables: clients, usage, packs, reviews
-wrangler.toml            Worker config (secrets are set in the Cloudflare dashboard)
-HOSTING-PLAN.md          accounts, costs and deploy steps
-scripts/write-sample-pack.mjs  writes sample-pack/ (JSON, Markdown for a reviewer, CSV)
-sample-pack/             ammammas-sankranti-2027.{json,md,csv}
-tests/                   node --test: sample pack checks, API flow on memory and D1 (node:sqlite), Worker routing
-```
-
-## Run it
 
 ```bash
-npm install
-ant auth login        # or set ANTHROPIC_API_KEY
-npm start             # http://localhost:8788
-npm test
-npm run sample        # regenerate sample-pack/
+# Linux / macOS
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+npm install                       # only needed for the Playwright e2e test
+npx playwright install chromium   # only where no matching Chromium is installed yet
 ```
 
-Without credentials (or with `LIPI_DEMO=1`) the server runs in demo mode: the sample brief produces the sample pack, and any other brief shows the exact requests that would be sent.
+On Linux/macOS use `.venv/bin/python` wherever this README says `.venv\Scripts\python`.
 
-The browser runs a pack as separate requests (`/api/draft`, then `/api/localise` and `/api/back` per language), so each request is one Claude call. See `server/core.js` for the full list of endpoints.
+Playwright's Chromium must already be installed (this project pins `@playwright/test` 1.62.0, which uses
+chromium-1234). Do not run `playwright install` here.
 
-Settings: `LIPI_MODEL` (default `claude-opus-5-6`; under zero data retention use `claude-opus-5-5`), `PORT` (default 8788). Hosted, each client has a monthly pack limit from their plan.
+## Usage
 
-Cost note: one pack is 1 + 2 × (number of languages) calls, so 7 calls for three languages. Measure real token use on a few briefs before fixing prices.
+### Web app
 
-## Needed to go live
+```powershell
+.venv\Scripts\python -m regional_content serve          # http://127.0.0.1:8765
+```
 
-See `HOSTING-PLAN.md` for the accounts, costs and deploy steps. In short:
+1. Type your name in **Reviewing as** (it goes into the review log).
+2. Edit the sample brief JSON or paste your own, pick a provider, and choose **Generate draft**.
+3. Review each language tab. Approve, reject, edit inline (and give the English meaning of your edit), or
+   comment. Filters: All, Pending, Edited, Approved, Rejected, Has issues.
+4. Export from the panel at the bottom. If lines are still pending you get a message saying how many and in
+   which language; tick **Export only the approved lines now** for a partial export.
 
-1. Native-speaker reviewers for Telugu, Hindi and Tamil (review the sample, then paid per piece).
-2. A Claude Console account with an API key in a workspace that has a monthly spend limit.
-3. The GitHub, Cloudflare and Razorpay accounts PelliVerse also needs, plus a domain.
-4. Terms, privacy and refund pages.
-5. Check the name "Lipi Studio" is free to use as a brand.
+Keyboard: `j` / `k` move between lines, `a` approve, `r` reject, `e` edit, `c` comment,
+`Ctrl+Enter` save an edit, `Esc` cancel.
 
-None of these accounts were created for this demo, and nothing was deployed outside the private demo page.
+Stop the server with `Ctrl+C`.
+
+### Command line
+
+```powershell
+.venv\Scripts\python -m regional_content generate examples\sample_brief.json --provider demo
+.venv\Scripts\python -m regional_content status <project-id>
+.venv\Scripts\python -m regional_content export <project-id> --format docx --out out\copy.docx
+.venv\Scripts\python -m regional_content export <project-id> --format csv --out out\copy.csv --allow-partial
+```
+
+`export` exits with code 2 and prints the reason when export is blocked. `--store PATH` (before the command)
+uses a different JSON store.
+
+`--provider auto` (the default for `generate`) uses Claude when `ANTHROPIC_API_KEY` is set and the demo
+provider otherwise.
+
+### Brief format
+
+See [examples/sample_brief.json](examples/sample_brief.json).
+
+| Field | Required | Notes |
+|---|---|---|
+| `topic`, `audience`, `tone` | yes | free text |
+| `format` | yes | `social_post`, `ad_copy`, `product_description`, `whatsapp_message`, `short_article` |
+| `key_facts` | yes | list; each becomes one line |
+| `product`, `cta` | no | add a headline line and a CTA line |
+| `languages` | no | any of `te`, `hi`, `ta` (default all three) |
+| `banned_words` | no | checked in the translation and the back-translation (whole word for English) |
+| `glossary` | no | `{"term": "Zentarra", "mode": "keep"}` or `{"term": "Millet Mix", "mode": "fixed", "translations": {"te": "..."}}` |
+
+Per-line length limits: social post 280, ad copy 125, product description 400, WhatsApp message 160 (one SMS
+segment), short article 600 characters.
+
+## Environment variables
+
+| Variable | Needed for | Default |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | the `anthropic` provider only | unset (demo provider is used) |
+| `REGIONAL_CONTENT_MODEL` | overriding the Claude model | `claude-opus-5-5` |
+| `REGIONAL_CONTENT_STORE` | a different store file | `data/store.json` |
+| `REGIONAL_CONTENT_READBACK` | `blind`: read each language back without the English source | unset (one call) |
+| `LIPI_HOSTED`, `LIPI_CODE_PEPPER`, `LIPI_ADMIN_TOKEN` | hosted mode only, see [HOSTING.md](HOSTING.md) | unset (no sign-in) |
+
+Set them in your shell; the app does not read `.env` files. [.env.example](.env.example) lists the names
+with placeholders. No secret is stored in the code.
+
+## Architecture
+
+```
+regional_content/
+  models.py       Brief, GlossaryEntry, Issue; brief validation; language metadata
+  checks.py       script, numbers, glossary, banned-word and length checks
+  phrase_bank.py  demo phrase bank (regex templates with slots) and fallback markers
+  providers.py    Provider protocol, DemoProvider, AnthropicProvider (optional blind read-back), get_provider()
+  accounts.py     hosted mode: plans, access codes (hashed), sign-in, monthly limits
+  review.py       project creation, approval state machine, comments, progress, review log
+  store.py        JSON file store (atomic writes, one lock)
+  export.py       export gate and the docx / xlsx / csv / json / txt writers
+  server.py       Flask app: JSON API + static front end (+ sign-in and admin endpoints in hosted mode)
+  cli.py          generate / status / export / serve / add-client / clients / set-active
+  static/         index.html, pricing.html, app.css, app.js (vanilla JS, no build step)
+tests/            pytest unit and API tests
+e2e/              Playwright test and the throwaway server it starts
+scripts/          make_sample_export.py rebuilds examples/sample_export/
+examples/         sample brief and a sample export in all five formats
+```
+
+**State machine** (`review.py`):
+
+| From | approve | reject | edit | reset |
+|---|---|---|---|---|
+| pending | approved | rejected | edited | |
+| edited | approved | rejected | edited | pending |
+| approved | | rejected | edited (needs re-approval) | pending |
+| rejected | | | edited | pending |
+
+Every action and comment is appended to the project's log with the reviewer and a UTC timestamp. An edit
+re-runs the checks; if the reviewer does not give a new back-translation, the old one is flagged as stale.
+
+**Export gate:** blocked while any line is `pending` or `edited`. Rejected lines are left out and do not
+block. With `allow_partial`, only approved lines are exported and the export says it is partial. Nothing is
+exported if no line is approved.
+
+**API** (all JSON): `GET /api/health`, `GET /api/meta`, `GET /api/sample-brief`, `GET|POST /api/projects`,
+`GET /api/projects/<id>`, `POST /api/projects/<id>/lines/<line>/action` (`approve`, `reject`, `edit`,
+`reset`; `reviewer` required), `POST /api/projects/<id>/lines/<line>/comment`,
+`GET /api/projects/<id>/export?format=docx&allow_partial=1` (409 with a message when blocked),
+`GET /api/plans`, `GET /api/me`. Hosted mode adds `POST /api/admin/clients` and
+`POST /api/admin/clients/<id>/active` (admin token), and every non-public call needs an access code.
+
+Office files are written with `python-docx` and `openpyxl` so the whole app stays in Python.
+
+## From the cloud build (`origin/main`)
+
+That build (Node, Cloudflare Worker and D1) is joined into this branch's history. Carried over: plans and
+prices, access codes and monthly limits, the blind read-back idea, a pricing page, and the hosting plan (now a
+Docker image and a Render Blueprint, see [HOSTING.md](HOSTING.md)). Not carried over: its content-pack
+format (2 social posts, an article, 3 product descriptions and 2 WhatsApp messages per brief), its hand-written
+Ammamma's Millet Kitchen sample pack (24 Telugu, Hindi and Tamil lines that would need their own native
+review), Markdown export, and the Worker/D1 code, which cannot run this Python app.
+
+## Tests
+
+See [TESTING.md](TESTING.md).
