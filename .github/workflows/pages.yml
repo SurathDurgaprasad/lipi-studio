@@ -1,0 +1,44 @@
+# Publishes the review desk's front end (regional_content/static) to GitHub Pages.
+# The page needs a Lipi Studio server for drafts, reviews and exports: set the repository variable
+# LIPI_API_BASE (Settings > Secrets and variables > Actions > Variables) to the Space's URL, for example
+# https://your-name-lipi-studio.hf.space, and it is written into static/config.js. Without it the page
+# shows the sample lines and explains how to run the server.
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    # GitHub Pages is not available while the repository is private on a free plan.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the static site
+        env:
+          LIPI_API_BASE: ${{ vars.LIPI_API_BASE }}
+        run: |
+          mkdir -p _site/static
+          cp regional_content/static/index.html _site/index.html
+          cp regional_content/static/app.css regional_content/static/app.js regional_content/static/config.js _site/static/
+          if [ -n "$LIPI_API_BASE" ]; then
+            python3 -c 'import json, os; print("window.LIPI_CONFIG = { apiBase: %s };" % json.dumps(os.environ["LIPI_API_BASE"].rstrip("/")))' > _site/static/config.js
+          fi
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
