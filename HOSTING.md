@@ -1,7 +1,7 @@
 # Hosting Lipi Studio for free
 
 Lipi Studio is a free, open-source tool. A public copy costs nothing to run: it uses free hosting, and AI drafts
-use each visitor's own Claude API key. Nothing here needs a payment card.
+use each visitor's own Claude API key. Nothing here costs money or needs a card.
 
 ## What runs where
 
