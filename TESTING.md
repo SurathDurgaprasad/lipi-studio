@@ -107,3 +107,9 @@ API tests were not run, and the pages were not seen rendered in a browser.
 - The DOCX and XLSX files were checked by reading them back in Python. They were not opened in Word or Excel.
 - The e2e test covers Chromium only.
 - The demo phrase bank covers only the sample brief's sentence patterns; other lines get a marked fallback.
+
+## Run on Linux with packages installed (2026-12-29)
+
+Node 24.24, Python 3.13, on a cloud machine with each project's listed packages installed.
+
+`pip install -r requirements.txt`, then `python3 -m pytest tests`: 121 passed (one health-check test was updated for the new `hosted` field). `npx playwright test`: the server now starts without a `.venv`, but the test needs Playwright Chromium, which could not be downloaded there.
