@@ -15,45 +15,124 @@ function toast(msg) {
   toast.timer = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
-// Hosted mode (LIPI_HOSTED=1 on the server): each client signs in with an access code.
-// The code is kept for this browser tab only. Locally there is no sign-in and no code is sent.
-const CODE_KEY = "lipi-access-code";
+// Where the API lives. Empty: the same server that serves this page. See static/config.js.
+const API_BASE = String((window.LIPI_CONFIG && window.LIPI_CONFIG.apiBase) || "").trim().replace(/\/+$/, "");
 
-// Ask for the access code in the page's own dialog. Calls that arrive while it is open share one answer.
-function askCode(message) {
-  const dlg = $("#code-dialog");
-  if (!dlg || typeof dlg.showModal !== "function") {
-    return Promise.resolve(window.prompt(`${message} (It looks like LIPI-XXXX-XXXX.)`));
+// A random id for this browser, so a shared public server keeps each browser's projects apart. Not an account.
+function workspaceId() {
+  let id = localStorage.getItem("lipi-workspace");
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(id || "")) {
+    const bytes = new Uint8Array(18);
+    crypto.getRandomValues(bytes);
+    id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("lipi-workspace", id);
   }
-  if (askCode.pending) return askCode.pending;
-  $("#code-msg").textContent = message;
-  $("#access-code").value = "";
-  askCode.pending = new Promise((resolve) => {
-    dlg.addEventListener("close", () => {
-      askCode.pending = null;
-      resolve(dlg.returnValue === "ok" ? $("#access-code").value : null);
-    }, { once: true });
-    dlg.returnValue = "";
-    dlg.showModal();
-    $("#access-code").focus();
-  });
-  return askCode.pending;
-}
-function authHeaders() {
-  const code = sessionStorage.getItem(CODE_KEY);
-  return code ? { Authorization: `Bearer ${code}` } : {};
+  return id;
 }
 
-async function api(path, opts = {}, retried = false) {
-  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...authHeaders(), ...(opts.headers || {}) } });
+/* ---------- your Claude API key (bring your own key) ----------
+   Kept in this browser only: sessionStorage by default, localStorage when "Remember on this device" is ticked.
+   It is sent only with AI requests (Generate with Claude), in the X-Anthropic-Key header. Never logged, never
+   put in a URL, never shown again after saving. */
+const KEY_NAME = "lipi-claude-key";
+const claudeKey = {
+  get() { return sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME) || ""; },
+  remembered() { return Boolean(localStorage.getItem(KEY_NAME)); },
+  save(value, remember) {
+    this.forget();
+    (remember ? localStorage : sessionStorage).setItem(KEY_NAME, value);
+  },
+  forget() { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); },
+};
+let serverKey = false; // the server's owner opted in to a server-wide key (USE_SERVER_KEY=1)
+
+function canUseClaude() { return Boolean(claudeKey.get()) || serverKey; }
+
+function renderKeyState() {
+  const has = Boolean(claudeKey.get());
+  const mode = has ? "key" : (serverKey ? "server" : "template");
+  const pill = { key: "Using your key", server: "Using the server's key", template: "Template mode" }[mode];
+  $("#key-btn").dataset.mode = mode;
+  $("#key-pill-text").textContent = pill;
+  const status = $("#key-status");
+  status.dataset.mode = mode;
+  status.textContent = has
+    ? `Using your key, saved ${claudeKey.remembered() ? "on this device" : "for this tab only"}.`
+    : (serverKey ? "No key saved. This server uses its own key for Claude." : "Template mode: no key saved.");
+  $("#key-remove").hidden = !has;
+  const line = $("#mode-line");
+  const wantsClaude = $("#provider").value === "anthropic";
+  line.dataset.mode = canUseClaude() ? "key" : "template";
+  $("#mode-text").textContent = canUseClaude()
+    ? (wantsClaude ? `${pill}: Claude writes the drafts. Usage is billed to ${has ? "your" : "the server's"} Anthropic account.`
+      : `${pill}. Choose Claude above for AI-written drafts.`)
+    : "Template mode: add your Claude key for AI-written results.";
+  $("#mode-key-btn").textContent = has ? "Change your key" : "Add your Claude key";
+  $("#mode-key-btn").hidden = serverKey && !has;
+}
+
+let keyOpener = null;
+function openKeyDialog(ev) {
+  keyOpener = ev && ev.currentTarget ? ev.currentTarget : document.activeElement;
+  const dlg = $("#key-dialog");
+  $("#api-key").value = ""; // never prefilled
+  $("#api-key").removeAttribute("aria-invalid");
+  $("#api-key-error").hidden = true;
+  $("#api-key-remember").checked = claudeKey.remembered();
+  renderKeyState();
+  dlg.returnValue = "";
+  dlg.showModal();
+  $("#api-key").focus();
+}
+
+function keyError(msg) {
+  const e = $("#api-key-error");
+  e.textContent = msg;
+  e.hidden = false;
+  $("#api-key").setAttribute("aria-invalid", "true");
+  $("#api-key").focus();
+}
+
+$("#key-form").addEventListener("submit", (ev) => {
+  if (ev.submitter && ev.submitter.value === "cancel") return;
+  ev.preventDefault();
+  const value = $("#api-key").value.trim();
+  const saved = claudeKey.get();
+  if (!value && saved) { // only "Remember on this device" changed
+    claudeKey.save(saved, $("#api-key-remember").checked);
+    renderKeyState();
+    $("#key-dialog").close("save");
+    toast($("#api-key-remember").checked ? "Your key is remembered on this device." : "Your key is kept for this tab only.");
+    return;
+  }
+  if (!value) { keyError("Paste your API key. It starts with sk-ant-."); return; }
+  if (/\s/.test(value) || value.length < 8) { keyError("That does not look like an API key. Copy it again from platform.claude.com/settings/keys."); return; }
+  claudeKey.save(value, $("#api-key-remember").checked);
+  $("#api-key").value = "";
+  $("#provider").value = "anthropic";
+  renderKeyState();
+  $("#key-dialog").close("save");
+  toast(value.startsWith("sk-ant-") ? "Key saved. Claude will write your next draft."
+    : "Key saved. It does not start with sk-ant-, so check it if Claude refuses it.");
+});
+$("#api-key").addEventListener("input", () => {
+  if (!$("#api-key-error").hidden) { $("#api-key-error").hidden = true; $("#api-key").removeAttribute("aria-invalid"); }
+});
+$("#key-remove").addEventListener("click", () => {
+  claudeKey.forget();
+  if (!serverKey) $("#provider").value = "demo";
+  renderKeyState();
+  $("#key-dialog").close("remove");
+  toast("Key removed from this browser. You are in template mode.");
+});
+$("#key-dialog").addEventListener("close", () => { keyOpener?.focus?.(); keyOpener = null; });
+
+/* ---------- API ---------- */
+
+async function api(path, opts = {}) {
+  const res = await fetch(API_BASE + path, { ...opts,
+    headers: { "Content-Type": "application/json", "X-Lipi-Workspace": workspaceId(), ...(opts.headers || {}) } });
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
-  if (res.status === 401 && !retried) {
-    const code = await askCode((data && data.error) || "Enter your access code.");
-    if (code && code.trim()) {
-      sessionStorage.setItem(CODE_KEY, code.trim());
-      return api(path, opts, true);
-    }
-  }
   if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
   return data;
 }
@@ -140,9 +219,21 @@ async function generate() {
   btn.setAttribute("aria-busy", "true");
   btn.textContent = "Generating draft…";
   setStep("draft");
+  const provider = $("#provider").value;
+  if (provider === "anthropic" && !canUseClaude()) {
+    setStep("brief");
+    errBox.textContent = "Add your Claude API key to generate with Claude, or choose the template phrase bank.";
+    errBox.hidden = false;
+    resetGenerate();
+    openKeyDialog();
+    return;
+  }
+  // The key goes only with this AI request, in a header, never in the URL or the body.
+  const key = provider === "anthropic" ? claudeKey.get() : "";
   try {
     const project = await api("/api/projects", { method: "POST",
-      body: JSON.stringify({ brief, provider: $("#provider").value }) });
+      headers: key ? { "X-Anthropic-Key": key } : {},
+      body: JSON.stringify({ brief, provider }) });
     await loadProjects(project.id);
     toast(`Draft generated: ${project.lines.length} lines to review.`);
     $("#review").scrollIntoView({ block: "start" });
@@ -151,10 +242,15 @@ async function generate() {
     errBox.hidden = false;
     setStep("brief");
   } finally {
-    btn.disabled = false;
-    btn.removeAttribute("aria-busy");
-    btn.textContent = "Generate draft";
+    resetGenerate();
   }
+}
+
+function resetGenerate() {
+  const btn = $("#generate-btn");
+  btn.disabled = false;
+  btn.removeAttribute("aria-busy");
+  btn.textContent = "Generate draft";
 }
 
 /* ---------- brief form (two-way with the JSON code) ---------- */
@@ -508,7 +604,8 @@ async function doExport(fmt) {
   const errBox = $("#export-error");
   errBox.hidden = true;
   const partial = $("#allow-partial").checked ? "&allow_partial=1" : "";
-  const res = await fetch(`/api/projects/${state.project.id}/export?format=${fmt}${partial}`, { headers: authHeaders() });
+  const res = await fetch(`${API_BASE}/api/projects/${state.project.id}/export?format=${fmt}${partial}`,
+    { headers: { "X-Lipi-Workspace": workspaceId() } });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     errBox.textContent = data.error || `Export failed (${res.status}).`;
@@ -558,7 +655,7 @@ document.addEventListener("input", (ev) => {
 });
 
 document.addEventListener("keydown", (ev) => {
-  if ($("#code-dialog")?.open) return;
+  if ($("#key-dialog")?.open) return;
   const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName);
   if (ev.target.dataset.edit && ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
     ev.preventDefault();
@@ -599,10 +696,21 @@ $("#cancel-brief-btn").addEventListener("click", () => {
   $("#brief-panel").hidden = true;
   if (state.project) { $("#review").hidden = false; renderProgress(); }
 });
-$("#hero-start").addEventListener("click", (ev) => {
+function goToBrief(ev) {
   ev.preventDefault();
+  if ($("#brief-panel").hidden) showBrief(true).catch((e) => toast(e.message));
   $("#brief-panel").scrollIntoView({ block: "start" });
   $("#f-product").focus({ preventScroll: true });
+}
+$("#hero-start").addEventListener("click", goToBrief);
+$("#oss-start").addEventListener("click", goToBrief);
+for (const id of ["#key-btn", "#mode-key-btn", "#oss-key-btn"]) $(id).addEventListener("click", openKeyDialog);
+$("#provider").addEventListener("change", renderKeyState);
+$("#copy-cmds").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($(".terminal code").textContent);
+    toast("Commands copied.");
+  } catch { toast("Copying is blocked here. Select the commands and copy them by hand."); }
 });
 document.querySelector(".pick-line").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-hero]");
@@ -625,4 +733,18 @@ api("/api/meta").then((m) => {
     if (!$("#brief-panel").hidden) syncFromJson();
   }
 }).catch(() => { /* keep the built-in format list */ });
-loadProjects().catch((e) => toast(e.message));
+if (claudeKey.get()) $("#provider").value = "anthropic";
+renderKeyState();
+api("/api/health").then((h) => {
+  serverKey = Boolean(h && h.server_key);
+  if (serverKey && !claudeKey.get()) $("#provider").value = "anthropic";
+  renderKeyState();
+  return true;
+}, () => false).then((connected) => {
+  if (connected) return loadProjects().catch((e) => toast(e.message));
+  // No server answered: a static copy of the page (GitHub Pages) without apiBase, or the server is down.
+  $("#no-server").hidden = false;
+  $("#intro").hidden = false;
+  $("#stepper").hidden = true;
+  return null;
+});

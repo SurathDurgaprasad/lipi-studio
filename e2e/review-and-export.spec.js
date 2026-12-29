@@ -6,8 +6,42 @@ test("review lines line by line and export only approved lines", async ({ page }
   // Block anything that is not the local server: the e2e run makes no real network calls.
   await page.route(/^(?!http:\/\/127\.0\.0\.1:8799).*/, (route) => route.abort());
 
+  // The visitor's key must never show up in a URL, and only generate requests may carry it.
+  const KEY = "sk-ant-e2e-placeholder-not-a-real-key";
+  const leaks = [];
+  page.on("request", (req) => {
+    if (req.url().includes(KEY)) leaks.push(`url: ${req.url()}`);
+    if (req.headers()["x-anthropic-key"] && !(req.method() === "POST" && req.url().endsWith("/api/projects"))) {
+      leaks.push(`header on ${req.method()} ${req.url()}`);
+    }
+  });
+
   await page.goto("/");
   await expect(page.locator("#brief-panel")).toBeVisible();
+
+  // Bring your own key: template mode until a key is saved; the key is never shown again.
+  await expect(page.getByTestId("key-button")).toContainText("Template mode");
+  await expect(page.getByTestId("mode-line")).toContainText("Template mode: add your Claude key for AI-written results");
+  await page.getByTestId("key-button").click();
+  await expect(page.locator("#key-dialog")).toBeVisible();
+  await expect(page.getByTestId("api-key")).toHaveAttribute("type", "password");
+  await expect(page.getByTestId("api-key-remember")).not.toBeChecked();
+  await page.getByTestId("api-key-save").click();
+  await expect(page.locator("#api-key-error")).toContainText("Paste your API key");
+  await page.getByTestId("api-key").fill(KEY);
+  await page.getByTestId("api-key-save").click();
+  await expect(page.locator("#key-dialog")).toBeHidden();
+  await expect(page.getByTestId("key-button")).toContainText("Using your key");
+  await expect(page.locator("#provider")).toHaveValue("anthropic");
+  expect(await page.evaluate(() => [sessionStorage.getItem("lipi-claude-key"), localStorage.getItem("lipi-claude-key")]))
+    .toEqual([KEY, null]);
+  await page.getByTestId("key-button").click();
+  await expect(page.getByTestId("api-key")).toHaveValue("");
+  await page.getByTestId("api-key-remove").click();
+  await expect(page.getByTestId("key-button")).toContainText("Template mode");
+  await expect(page.locator("#provider")).toHaveValue("demo");
+  expect(await page.evaluate(() => sessionStorage.getItem("lipi-claude-key"))).toBeNull();
+  await expect(page.getByTestId("star-github")).toHaveAttribute("href", "https://github.com/SurathDurgaprasad/lipi-studio");
   await expect(page.locator("#brief-json")).toHaveValue(/Zentarra Millet Mix/);
   await page.getByTestId("reviewer").fill("e2e-reviewer");
   await page.getByTestId("generate").click();
@@ -88,4 +122,5 @@ test("review lines line by line and export only approved lines", async ({ page }
   expect(docxDl.suggestedFilename()).toBe("zentarra-millet-mix-approved.docx");
   const bytes = fs.readFileSync(await docxDl.path());
   expect(bytes.subarray(0, 2).toString()).toBe("PK");
+  expect(leaks).toEqual([]);
 });
