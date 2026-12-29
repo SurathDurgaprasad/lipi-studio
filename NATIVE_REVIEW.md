@@ -1,6 +1,6 @@
 # Native-speaker review list
 
-**Total strings to review: 59.**
+**Total strings to review: 63.**
 
 Every Telugu, Hindi and Tamil string in this project was written by an AI assistant, not by a native speaker. Each one below **needs native-speaker review** before it is used for anything real. The app shows a "Machine/draft translation, needs native review" badge on every line until a reviewer approves it, but approval in the app is not a substitute for a fluent reviewer checking the strings below.
 
@@ -93,3 +93,16 @@ These strings exist only to exercise the checks. Several are **deliberately wron
 | 57 | test_review.py | Telugu | ఇది order | This is order (deliberately wrong: English word) | needs native-speaker review |
 | 58 | test_review.py | Telugu | మార్పు | change | needs native-speaker review |
 | 59 | test_review.py | Telugu | ఇప్పుడే ఆర్డర్ చేయండి | Order right now | needs native-speaker review |
+
+## 6. Web page lettering (`regional_content/static/`)
+
+The review desk's opening screen also shows three sample lines (a product fact, the price line and the call to action)
+for the sample brief. They are the demo phrase-bank rows above with the brief's values filled in, so they are not
+listed again.
+
+| # | Where | Language | Text | English meaning | Status |
+|---|---|---|---|---|---|
+| 60 | brand mark in the page header | Telugu | లి | "li", first syllable of lipi (script) | needs native-speaker review |
+| 61 | large letter on the opening screen | Telugu | అ | the letter 'a' | needs native-speaker review |
+| 62 | large letter on the opening screen | Hindi | अ | the letter 'a' | needs native-speaker review |
+| 63 | large letter on the opening screen | Tamil | அ | the letter 'a' | needs native-speaker review |

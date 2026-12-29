@@ -18,6 +18,27 @@ function toast(msg) {
 // Hosted mode (LIPI_HOSTED=1 on the server): each client signs in with an access code.
 // The code is kept for this browser tab only. Locally there is no sign-in and no code is sent.
 const CODE_KEY = "lipi-access-code";
+
+// Ask for the access code in the page's own dialog. Calls that arrive while it is open share one answer.
+function askCode(message) {
+  const dlg = $("#code-dialog");
+  if (!dlg || typeof dlg.showModal !== "function") {
+    return Promise.resolve(window.prompt(`${message} (It looks like LIPI-XXXX-XXXX.)`));
+  }
+  if (askCode.pending) return askCode.pending;
+  $("#code-msg").textContent = message;
+  $("#access-code").value = "";
+  askCode.pending = new Promise((resolve) => {
+    dlg.addEventListener("close", () => {
+      askCode.pending = null;
+      resolve(dlg.returnValue === "ok" ? $("#access-code").value : null);
+    }, { once: true });
+    dlg.returnValue = "";
+    dlg.showModal();
+    $("#access-code").focus();
+  });
+  return askCode.pending;
+}
 function authHeaders() {
   const code = sessionStorage.getItem(CODE_KEY);
   return code ? { Authorization: `Bearer ${code}` } : {};
@@ -27,7 +48,7 @@ async function api(path, opts = {}, retried = false) {
   const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...authHeaders(), ...(opts.headers || {}) } });
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
   if (res.status === 401 && !retried) {
-    const code = window.prompt(`${(data && data.error) || "Enter your access code."} (It looks like LIPI-XXXX-XXXX.)`);
+    const code = await askCode((data && data.error) || "Enter your access code.");
     if (code && code.trim()) {
       sessionStorage.setItem(CODE_KEY, code.trim());
       return api(path, opts, true);
@@ -72,20 +93,29 @@ async function openProject(id) {
   if (!langs.includes(state.lang)) state.lang = langs[0];
   state.focus = 0;
   $("#brief-panel").hidden = true;
+  $("#intro").hidden = true;
   $("#review").hidden = false;
   $("#project-title").textContent =
-    `${state.project.title}: ${state.project.brief.format.replace(/_/g, " ")}, drafted by the ${state.project.provider} provider`;
+    `${state.project.title}: ${formatLabel(state.project.brief.format)}, drafted by the ${state.project.provider} provider`;
   render();
 }
 
-async function showBrief() {
+// focus: true when the person asked for the brief (New brief), so the page moves to it.
+async function showBrief(focus) {
   $("#brief-panel").hidden = false;
   $("#review").hidden = !state.project;
+  $("#intro").hidden = Boolean(state.project);
+  $("#cancel-brief-btn").hidden = !state.project;
+  setStep("brief");
   if (!$("#brief-json").value.trim()) {
     const sample = await api("/api/sample-brief");
     $("#brief-json").value = JSON.stringify(sample, null, 2);
   }
-  $("#brief-json").focus();
+  syncFromJson();
+  if (focus === true) {
+    $("#brief-panel").scrollIntoView({ block: "start" });
+    $("#brief-h").focus({ preventScroll: true });
+  }
 }
 
 async function generate() {
@@ -93,22 +123,210 @@ async function generate() {
   errBox.hidden = true;
   let brief;
   try { brief = JSON.parse($("#brief-json").value); } catch (e) {
-    errBox.textContent = `The brief is not valid JSON: ${e.message}`;
+    $("#code-box").open = true;
+    errBox.textContent = `The brief code has a mistake, so it cannot be read: ${e.message}. Fix it under "Edit the brief as code".`;
     errBox.hidden = false;
     return;
   }
-  $("#generate-btn").disabled = true;
+  const missing = missingFields(brief);
+  if (missing.length) {
+    errBox.textContent = `Fill in ${missing.map((m) => m.label).join(", ")} before you generate the draft.`;
+    errBox.hidden = false;
+    $(`#${missing[0].id}`).focus();
+    return;
+  }
+  const btn = $("#generate-btn");
+  btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
+  btn.textContent = "Generating draft…";
+  setStep("draft");
   try {
     const project = await api("/api/projects", { method: "POST",
       body: JSON.stringify({ brief, provider: $("#provider").value }) });
     await loadProjects(project.id);
     toast(`Draft generated: ${project.lines.length} lines to review.`);
+    $("#review").scrollIntoView({ block: "start" });
   } catch (e) {
     errBox.textContent = e.message;
     errBox.hidden = false;
+    setStep("brief");
   } finally {
-    $("#generate-btn").disabled = false;
+    btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+    btn.textContent = "Generate draft";
   }
+}
+
+/* ---------- brief form (two-way with the JSON code) ---------- */
+
+const FORMAT_LABELS = {
+  social_post: "Social post", ad_copy: "Ad copy", product_description: "Product description",
+  whatsapp_message: "WhatsApp message", short_article: "Short article",
+};
+const meta = {
+  formats: Object.keys(FORMAT_LABELS),
+  limits: { social_post: 280, ad_copy: 125, product_description: 400, whatsapp_message: 160, short_article: 600 },
+};
+const LANG_ORDER = ["te", "hi", "ta"];
+const LANG_INFO = { te: ["తెలుగు", "Telugu"], hi: ["हिन्दी", "Hindi"], ta: ["தமிழ்", "Tamil"] };
+let lastGoodBrief = {};
+
+function formatLabel(fmt) { return FORMAT_LABELS[fmt] || String(fmt || "").replace(/_/g, " "); }
+const splitList = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
+
+function fillFormats() {
+  $("#f-format").innerHTML = meta.formats.map((f) =>
+    `<option value="${esc(f)}">${esc(formatLabel(f))}${meta.limits[f] ? ` (up to ${meta.limits[f]} characters a line)` : ""}</option>`).join("");
+}
+
+function missingFields(b) {
+  const need = [["topic", "f-topic", "Topic"], ["audience", "f-audience", "Who it is for"],
+    ["tone", "f-tone", "Tone"], ["format", "f-format", "Format"]];
+  const out = need.filter(([k]) => !String(b[k] || "").trim()).map(([, id, label]) => ({ id, label }));
+  const facts = Array.isArray(b.key_facts) ? b.key_facts.filter((f) => String(f).trim()) : [];
+  if (!facts.length) out.push({ id: "f-facts", label: "at least one key fact" });
+  return out;
+}
+
+function briefToForm(b) {
+  for (const el of document.querySelectorAll("#brief-form [data-key]")) {
+    const k = el.dataset.key;
+    if (k === "key_facts") el.value = (b.key_facts || []).join("\n");
+    else if (k === "banned_words") el.value = (b.banned_words || []).join(", ");
+    else if (k === "keep") el.value = (b.glossary || []).filter((g) => (g.mode || "keep") === "keep").map((g) => g.term).join(", ");
+    else if (k === "format") {
+      if (b.format && !meta.formats.includes(b.format)) {
+        meta.formats.push(b.format);
+        fillFormats();
+      }
+      el.value = b.format || "";
+    } else el.value = b[k] ?? "";
+  }
+  const langs = Array.isArray(b.languages) && b.languages.length ? b.languages : LANG_ORDER;
+  document.querySelectorAll("[data-lang-pick]").forEach((c) => { c.checked = langs.includes(c.value); });
+  const fixed = (b.glossary || []).filter((g) => g.mode === "fixed");
+  $("#fixed-terms").innerHTML = fixed.length
+    ? `Fixed translations, set under "Edit the brief as code": ${fixed.map((g) => `<b>${esc(g.term)}</b> becomes ${
+      Object.entries(g.translations || {}).map(([l, t]) => `<span lang="${esc(l)}">${esc(t)}</span>`).join(", ")}`).join("; ")}.`
+    : "";
+}
+
+function formToBrief() {
+  const b = { ...lastGoodBrief };
+  for (const el of document.querySelectorAll("#brief-form [data-key]")) {
+    const k = el.dataset.key;
+    if (k === "key_facts") b.key_facts = el.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    else if (k === "banned_words") b.banned_words = splitList(el.value);
+    else if (k === "keep") {
+      const old = (lastGoodBrief.glossary || []);
+      const keep = splitList(el.value).map((term) => old.find((g) => g.term === term && (g.mode || "keep") === "keep") || { term, mode: "keep" });
+      b.glossary = [...keep, ...old.filter((g) => g.mode === "fixed")];
+    } else b[k] = el.value.trim();
+  }
+  b.languages = [...document.querySelectorAll("[data-lang-pick]:checked")].map((c) => c.value);
+  return b;
+}
+
+function syncFromJson() {
+  const err = $("#json-error");
+  try {
+    const b = JSON.parse($("#brief-json").value || "{}");
+    if (!b || typeof b !== "object" || Array.isArray(b)) throw new Error("the brief must be one { } object");
+    lastGoodBrief = b;
+    err.hidden = true;
+    briefToForm(b);
+    renderSummary(b);
+  } catch (e) {
+    err.textContent = `This code cannot be read yet (${e.message}). The form keeps your last readable brief.`;
+    err.hidden = false;
+  }
+}
+
+function syncFromForm() {
+  const b = formToBrief();
+  lastGoodBrief = b;
+  $("#brief-json").value = JSON.stringify(b, null, 2);
+  $("#json-error").hidden = true;
+  renderSummary(b);
+}
+
+function renderSummary(b) {
+  const langs = Array.isArray(b.languages) && b.languages.length ? b.languages.filter((l) => LANG_INFO[l]) : LANG_ORDER;
+  const facts = Array.isArray(b.key_facts) ? b.key_facts.filter((f) => String(f).trim()).length : 0;
+  const perLang = (String(b.product || "").trim() ? 1 : 0) + facts + (String(b.cta || "").trim() ? 1 : 0);
+  $("#sum-lines").textContent = perLang * langs.length;
+  $("#sum-lines-text").textContent = `lines to review: ${perLang} in each of ${langs.length} language${langs.length === 1 ? "" : "s"}`;
+  const picked = Array.isArray(b.languages) && b.languages.length;
+  $("#sum-langs").innerHTML = langs.map((l) =>
+    `<span data-l="${l}"><span class="serif" lang="${l}">${esc(LANG_INFO[l][0])}</span> ${esc(LANG_INFO[l][1])}</span>`).join("")
+    + (picked ? "" : `<p class="hint">No language ticked, so all three are drafted.</p>`);
+  const limit = meta.limits[b.format];
+  const items = [
+    "An English reading (back-translation) beside every line",
+    "Checks on every line: script, numbers and prices, brand terms, banned words",
+  ];
+  if (limit) items.push(`Up to ${limit} characters a line for a ${formatLabel(b.format).toLowerCase()}`);
+  const banned = Array.isArray(b.banned_words) ? b.banned_words.length : 0;
+  if (banned) items.push(`${banned} word${banned === 1 ? "" : "s"} you never want used, flagged if they appear`);
+  $("#sum-list").innerHTML = items.map((t) => `<li>${esc(t)}</li>`).join("");
+}
+
+/* ---------- hero sample (demo phrase bank output for the sample brief) ---------- */
+
+const HERO = {
+  fact: {
+    en: "Made with whole millets and no added sugar.",
+    why: "The Hindi reading says \u201ccoarse grains\u201d for millets. The back-translation is where a reviewer spots a word choice to check.",
+    out: {
+      te: ["పూర్తి చిరుధాన్యాలతో, అదనపు చక్కెర లేకుండా తయారు చేయబడింది.", "Made with whole millets, without added sugar."],
+      hi: ["साबुत मोटे अनाज से बना, बिना अतिरिक्त चीनी के।", "Made from whole coarse grains, without extra sugar."],
+      ta: ["முழு சிறுதானியங்களால், கூடுதல் சர்க்கரை இல்லாமல் தயாரிக்கப்பட்டது.", "Made with whole millets, without added sugar."],
+    },
+  },
+  price: {
+    en: "Now just ₹249 for a 500 gram pack.",
+    why: "Numbers and prices are checked: ₹249 and 500 must appear exactly as in the English, in the same digits.",
+    out: {
+      te: ["ఇప్పుడు 500 గ్రాముల ప్యాక్ కేవలం ₹249 మాత్రమే.", "Now a 500 gram pack is only ₹249."],
+      hi: ["अब 500 ग्राम का पैक सिर्फ़ ₹249 में।", "Now a 500 gram pack for just ₹249."],
+      ta: ["இப்போது 500 கிராம் பேக் வெறும் ₹249 மட்டுமே.", "Now a 500 gram pack is just ₹249."],
+    },
+  },
+  cta: {
+    en: "Order today!",
+    why: "Every line is checked against the format's length limit, 160 characters for a WhatsApp message.",
+    out: {
+      te: ["ఈరోజే ఆర్డర్ చేయండి!", "Order today itself!"],
+      hi: ["आज ही ऑर्डर करें!", "Order today itself!"],
+      ta: ["இன்றே ஆர்டர் செய்யுங்கள்!", "Order today itself!"],
+    },
+  },
+};
+
+function showHero(id, swap) {
+  const h = HERO[id];
+  document.querySelectorAll("[data-hero]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.hero === id)));
+  $("#hero-en").textContent = h.en;
+  $("#hero-why").textContent = h.why;
+  const outs = $("#hero-outs");
+  outs.innerHTML = LANG_ORDER.map((l) => `<div class="out" data-l="${l}">
+      <p class="sname"><span class="serif" lang="${l}">${esc(LANG_INFO[l][0])}</span><span class="en">${esc(LANG_INFO[l][1])}</span></p>
+      <p class="line serif" lang="${l}">${esc(h.out[l][0])}</p>
+      <p class="reads"><b>Reads as:</b> ${esc(h.out[l][1])}</p>
+    </div>`).join("");
+  if (swap) { outs.classList.remove("swap"); void outs.offsetWidth; outs.classList.add("swap"); }
+}
+
+/* ---------- steps ---------- */
+
+function setStep(name) {
+  const order = ["brief", "draft", "review", "export"];
+  const at = order.indexOf(name);
+  document.querySelectorAll("#stepper li").forEach((li) => {
+    const i = order.indexOf(li.dataset.step);
+    li.classList.toggle("done", i < at);
+    if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+  });
 }
 
 /* ---------- rendering ---------- */
@@ -128,10 +346,10 @@ function visibleLines() {
 function renderTabs() {
   const p = state.project;
   $("#lang-tabs").innerHTML = p.brief.languages.map((code) => {
-    const meta = p.languages[code];
+    const info = p.languages[code];
     const pr = p.progress_by_language[code];
-    return `<button type="button" role="tab" data-lang="${code}" aria-selected="${code === state.lang}"
-      data-testid="tab-${code}"><span class="native" lang="${code}">${esc(meta.native)}</span>${esc(meta.name)}
+    return `<button type="button" role="tab" data-lang="${code}" data-l="${code}" aria-selected="${code === state.lang}"
+      data-testid="tab-${code}"><span class="native serif" lang="${code}">${esc(info.native)}</span>${esc(info.name)}
       <span class="count">${pr.reviewed}/${pr.total}</span></button>`;
   }).join("");
 }
@@ -144,6 +362,8 @@ function renderProgress() {
     `${pr.reviewed} of ${pr.total} lines decided: ${pr.approved} approved, ${pr.rejected} rejected${waiting}.`;
   $("#progress-fill").style.width = `${pr.percent}%`;
   $("#progress-bar").setAttribute("aria-valuenow", pr.percent);
+  $("#review").dataset.l = state.lang;
+  if ($("#brief-panel").hidden) setStep(gate.unresolved === 0 && gate.approved > 0 ? "export" : "review");
   const opt = $(`#project-picker option[value="${state.project.id}"]`);
   if (opt) opt.textContent = `${state.project.title} (${pr.percent}% decided)`;
   $("#ribbon").innerHTML = langLines().map((l, i) =>
@@ -197,7 +417,7 @@ function targetCell(line) {
   }
   const badge = line.status === "approved" ? "" : `<span class="badge draft">Machine/draft translation, needs native review</span>`;
   const edited = line.edited && line.status !== "edited" ? `<span class="status edited">edited</span>` : "";
-  return `<p class="target" lang="${line.language}">${esc(line.target)}</p>
+  return `<p class="target serif" lang="${line.language}">${esc(line.target)}</p>
     <div class="meta"><span class="status ${line.status}" data-testid="status-${line.id}">${line.status}</span>${edited}${badge}</div>
     ${checksHtml(line)}`;
 }
@@ -338,6 +558,7 @@ document.addEventListener("input", (ev) => {
 });
 
 document.addEventListener("keydown", (ev) => {
+  if ($("#code-dialog")?.open) return;
   const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName);
   if (ev.target.dataset.edit && ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
     ev.preventDefault();
@@ -373,9 +594,35 @@ document.addEventListener("keydown", (ev) => {
 });
 
 $("#project-picker").addEventListener("change", (e) => e.target.value && openProject(e.target.value));
-$("#new-brief-btn").addEventListener("click", showBrief);
-$("#cancel-brief-btn").addEventListener("click", () => { $("#brief-panel").hidden = true; if (state.project) $("#review").hidden = false; });
+$("#new-brief-btn").addEventListener("click", () => showBrief(true).catch((e) => toast(e.message)));
+$("#cancel-brief-btn").addEventListener("click", () => {
+  $("#brief-panel").hidden = true;
+  if (state.project) { $("#review").hidden = false; renderProgress(); }
+});
+$("#hero-start").addEventListener("click", (ev) => {
+  ev.preventDefault();
+  $("#brief-panel").scrollIntoView({ block: "start" });
+  $("#f-product").focus({ preventScroll: true });
+});
+document.querySelector(".pick-line").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-hero]");
+  if (b) { $("#hero-outs").setAttribute("aria-live", "polite"); showHero(b.dataset.hero, true); }
+});
+$("#brief-form").addEventListener("input", syncFromForm);
+$("#brief-form").addEventListener("change", syncFromForm);
+$("#brief-form").addEventListener("submit", (ev) => ev.preventDefault());
+$("#brief-json").addEventListener("input", syncFromJson);
 $("#generate-btn").addEventListener("click", generate);
 $("#reviewer").value = localStorage.getItem("rc-reviewer") || "";
 
+fillFormats();
+showHero("fact", false);
+api("/api/meta").then((m) => {
+  if (Array.isArray(m?.formats) && m.formats.length) {
+    meta.formats = m.formats;
+    meta.limits = { ...meta.limits, ...(m.format_limits || {}) };
+    fillFormats();
+    if (!$("#brief-panel").hidden) syncFromJson();
+  }
+}).catch(() => { /* keep the built-in format list */ });
 loadProjects().catch((e) => toast(e.message));

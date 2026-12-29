@@ -3,97 +3,243 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Regional Content review desk</title>
+  <title>Lipi Studio | Regional Content review desk</title>
+  <meta name="claude:search" content="Lipi Studio review desk: write one English brief and get Telugu, Hindi and Tamil drafts, one line per idea, each with an English back-translation and automatic checks for script, numbers, brand terms, banned words and length. A reviewer approves, rejects, edits or comments on every line, and only approved lines export to Word, Excel, CSV, JSON or plain text.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,400&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Serif+Devanagari:wght@500;600;800&family=Noto+Serif+Tamil:wght@500;600;800&family=Noto+Serif+Telugu:wght@500;600;800&display=swap">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <header class="top">
+  <a class="skip" href="#main">Skip to the review desk</a>
+  <div class="toran" aria-hidden="true"></div>
+  <header class="top wrap">
     <div class="brand">
-      <h1>Regional Content</h1>
+      <a class="brand-name" href="/"><span class="mark" lang="te" aria-hidden="true">లి</span><h1>Lipi Studio</h1></a>
       <p class="sub" id="project-title">English brief to Telugu, Hindi and Tamil, approved line by line</p>
     </div>
     <div class="top-controls">
       <label class="reviewer">Reviewing as
-        <input id="reviewer" type="text" autocomplete="off" placeholder="Your name" data-testid="reviewer">
+        <input id="reviewer" type="text" autocomplete="name" placeholder="Your name" data-testid="reviewer">
       </label>
-      <select id="project-picker" aria-label="Open a project"></select>
-      <button id="new-brief-btn" class="ghost" type="button">New brief</button>
-      <a class="ghost plans-link" href="/pricing">Plans</a>
+      <label class="picker">Project
+        <select id="project-picker" aria-label="Open a project"></select>
+      </label>
+      <button id="new-brief-btn" class="btn ghost small" type="button">New brief</button>
+      <a class="plans-link" href="/pricing">Plans</a>
     </div>
   </header>
 
-  <main>
-    <section id="brief-panel" class="brief-panel" hidden>
-      <h2>Start from a brief</h2>
-      <p class="hint">Paste or edit the brief as JSON. The sample uses an invented brand. Fields: topic, audience, tone,
-        format, product, key_facts, cta, languages, banned_words, glossary.</p>
-      <textarea id="brief-json" spellcheck="false" rows="18" aria-label="Brief JSON"></textarea>
-      <div class="row">
-        <label>Generate with
-          <select id="provider">
-            <option value="demo">Demo phrase bank (offline)</option>
-            <option value="anthropic">Claude (needs ANTHROPIC_API_KEY)</option>
-          </select>
-        </label>
-        <button id="generate-btn" class="primary" type="button" data-testid="generate">Generate draft</button>
-        <button id="cancel-brief-btn" class="ghost" type="button">Cancel</button>
+  <main id="main">
+    <section id="intro" class="hero" aria-labelledby="hero-h" hidden>
+      <div class="wrap hero-top">
+        <div class="pitch">
+          <h2 id="hero-h">Write one brief in English. Get it in Telugu, Hindi and Tamil.</h2>
+          <p class="lede">Every line comes with an English reading and checks for numbers, prices, brand terms and
+            banned words. You approve it line by line, and only approved lines export.</p>
+          <p class="ctas"><a class="btn solid" href="#brief-panel" id="hero-start">Start from the sample brief</a>
+            <a class="textlink" href="/pricing">See plans</a></p>
+        </div>
+        <div class="letters" aria-hidden="true"><span class="serif" lang="te" data-l="te">అ</span><span class="serif" lang="hi" data-l="hi">अ</span><span class="serif" lang="ta" data-l="ta">அ</span></div>
       </div>
-      <p id="brief-error" class="error" role="alert" hidden></p>
+
+      <figure class="wrap flow" aria-label="One English line drafted for three sets of readers">
+        <div class="pick-line" role="group" aria-label="Sample line">
+          <span>Show me</span>
+          <button class="seg" type="button" data-hero="fact" aria-pressed="true">A product fact</button>
+          <button class="seg" type="button" data-hero="price" aria-pressed="false">A price</button>
+          <button class="seg" type="button" data-hero="cta" aria-pressed="false">The call to action</button>
+        </div>
+        <div class="leaf"><p><span class="tag">Your English</span><span id="hero-en"></span></p></div>
+        <svg class="threads" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M150 0 C150 26 50 18 50 46"/><path d="M150 0 L150 46"/><path d="M150 0 C150 26 250 18 250 46"/>
+        </svg>
+        <div class="outs" id="hero-outs"></div>
+        <p class="why-line" id="hero-why"></p>
+        <figcaption class="promise"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          Draft lines from the offline demo phrase bank for an invented brand, Zentarra. They have not been checked
+          by a native speaker yet.</figcaption>
+      </figure>
     </section>
 
-    <section id="review" hidden>
-      <div class="ribbon-wrap">
-        <div id="ribbon" class="ribbon" role="list" aria-label="Line status, one segment per line"></div>
-        <p id="progress-text" class="progress-text" data-testid="progress-text"></p>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progress-bar">
-          <div class="progress-fill" id="progress-fill"></div>
+    <div class="wrap desk">
+      <ol class="stepper" id="stepper" aria-label="Where you are">
+        <li data-step="brief"><i aria-hidden="true">1</i>Brief</li>
+        <li data-step="draft"><i aria-hidden="true">2</i>Draft</li>
+        <li data-step="review"><i aria-hidden="true">3</i>Review</li>
+        <li data-step="export"><i aria-hidden="true">4</i>Export</li>
+      </ol>
+
+      <section id="brief-panel" class="brief-panel" aria-labelledby="brief-h" hidden>
+        <h2 id="brief-h" tabindex="-1">Start from a brief</h2>
+        <p class="note">Write it in English, the way you would brief a new copywriter. The sample uses an invented
+          brand, so you can go straight to <b>Generate draft</b>.</p>
+
+        <div class="brief-grid">
+          <form id="brief-form" class="brief-form" novalidate>
+            <fieldset>
+              <legend>What you are promoting</legend>
+              <div class="fields">
+                <div class="field"><label for="f-product">Product name</label>
+                  <input id="f-product" data-key="product" type="text" autocomplete="off" aria-describedby="h-product">
+                  <span class="hint" id="h-product">Optional. With a name, the first line introduces it.</span></div>
+                <div class="field"><label for="f-format">Format</label>
+                  <select id="f-format" data-key="format" aria-describedby="h-format"></select>
+                  <span class="hint" id="h-format">Sets the length limit for each line.</span></div>
+                <div class="field wide"><label for="f-topic">Topic</label>
+                  <input id="f-topic" data-key="topic" type="text" autocomplete="off"></div>
+                <div class="field wide"><label for="f-audience">Who it is for</label>
+                  <input id="f-audience" data-key="audience" type="text" autocomplete="off"></div>
+                <div class="field wide"><label for="f-tone">Tone</label>
+                  <input id="f-tone" data-key="tone" type="text" autocomplete="off" list="tone-ideas">
+                  <datalist id="tone-ideas"><option value="Warm, simple and trustworthy"><option value="Festive and joyful"><option value="Plain and clear"><option value="Premium and calm"></datalist></div>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>What it must say</legend>
+              <div class="fields">
+                <div class="field wide"><label for="f-facts">Key facts, one per line</label>
+                  <textarea id="f-facts" data-key="key_facts" rows="6" aria-describedby="h-facts"></textarea>
+                  <span class="hint" id="h-facts">Each fact becomes one line to review. Prices, numbers, dates, phone
+                    numbers and emails are checked so they stay exactly as written.</span></div>
+                <div class="field wide"><label for="f-cta">Call to action</label>
+                  <input id="f-cta" data-key="cta" type="text" autocomplete="off" aria-describedby="h-cta">
+                  <span class="hint" id="h-cta">Optional. Becomes the last line.</span></div>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Languages</legend>
+              <div class="chips" id="f-langs">
+                <label class="chip" data-l="te"><input type="checkbox" value="te" data-lang-pick> <span class="serif" lang="te">తెలుగు</span> Telugu</label>
+                <label class="chip" data-l="hi"><input type="checkbox" value="hi" data-lang-pick> <span class="serif" lang="hi">हिन्दी</span> Hindi</label>
+                <label class="chip" data-l="ta"><input type="checkbox" value="ta" data-lang-pick> <span class="serif" lang="ta">தமிழ்</span> Tamil</label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Words</legend>
+              <div class="fields">
+                <div class="field"><label for="f-keep">Keep these in English</label>
+                  <input id="f-keep" data-key="keep" type="text" autocomplete="off" aria-describedby="h-keep">
+                  <span class="hint" id="h-keep">Brand and product names. Separate with commas.</span></div>
+                <div class="field"><label for="f-banned">Never say</label>
+                  <input id="f-banned" data-key="banned_words" type="text" autocomplete="off" aria-describedby="h-banned">
+                  <span class="hint" id="h-banned">Words or claims to flag. Separate with commas.</span></div>
+                <p class="field wide hint" id="fixed-terms" aria-live="polite"></p>
+              </div>
+            </fieldset>
+          </form>
+
+          <aside class="summary" aria-labelledby="sum-h">
+            <h3 id="sum-h">What you will get</h3>
+            <div aria-live="polite">
+              <p class="count"><span id="sum-lines">0</span><small id="sum-lines-text">lines to review</small></p>
+              <div class="sum-langs" id="sum-langs"></div>
+              <ul id="sum-list"></ul>
+            </div>
+          </aside>
         </div>
-      </div>
 
-      <div class="toolbar">
-        <nav id="lang-tabs" class="tabs" role="tablist" aria-label="Language"></nav>
-        <div class="filters" role="group" aria-label="Filter lines">
-          <button type="button" data-filter="all" class="chip active">All</button>
-          <button type="button" data-filter="pending" class="chip">Pending</button>
-          <button type="button" data-filter="edited" class="chip">Edited</button>
-          <button type="button" data-filter="approved" class="chip">Approved</button>
-          <button type="button" data-filter="rejected" class="chip">Rejected</button>
-          <button type="button" data-filter="issues" class="chip">Has issues</button>
+        <details class="code" id="code-box">
+          <summary>Edit the brief as code</summary>
+          <p class="hint">The form above and this code are the same brief. Change either one. Fixed translations for
+            glossary terms (<code>"mode": "fixed"</code>) are set here. Fields: topic, audience, tone, format, product,
+            key_facts, cta, languages, banned_words, glossary.</p>
+          <textarea id="brief-json" spellcheck="false" rows="18" aria-label="Brief JSON" aria-describedby="json-error"></textarea>
+          <p id="json-error" class="inline-error" aria-live="polite" hidden></p>
+        </details>
+
+        <div class="actions">
+          <label class="provider">Generate with
+            <select id="provider">
+              <option value="demo">Demo phrase bank (offline)</option>
+              <option value="anthropic">Claude (needs ANTHROPIC_API_KEY)</option>
+            </select>
+          </label>
+          <button id="generate-btn" class="btn solid" type="button" data-testid="generate">Generate draft</button>
+          <button id="cancel-brief-btn" class="btn ghost" type="button">Cancel</button>
         </div>
-      </div>
-
-      <p class="legend"><span class="badge draft">Machine/draft translation, needs native review</span>
-        shows on every line until it is approved. Keys: <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>a</kbd> approve,
-        <kbd>r</kbd> reject, <kbd>e</kbd> edit, <kbd>c</kbd> comment, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save, <kbd>Esc</kbd> cancel.</p>
-
-      <table class="lines">
-        <thead>
-          <tr><th scope="col" class="num">Line</th><th scope="col">English source</th>
-            <th scope="col">Translation</th><th scope="col">Back-translation</th>
-            <th scope="col" class="act">Decision</th></tr>
-        </thead>
-        <tbody id="lines-body"></tbody>
-      </table>
-      <p id="empty-filter" class="empty" hidden>No lines match this filter. Choose All to see every line.</p>
-
-      <section class="export" aria-labelledby="export-h">
-        <h2 id="export-h">Export approved lines</h2>
-        <p id="export-status" class="export-status" data-testid="export-status"></p>
-        <label class="partial"><input type="checkbox" id="allow-partial"> Export only the approved lines now
-          (partial export)</label>
-        <div class="export-buttons">
-          <button type="button" data-export="docx">Word (.docx)</button>
-          <button type="button" data-export="xlsx">Excel (.xlsx)</button>
-          <button type="button" data-export="csv">CSV</button>
-          <button type="button" data-export="json">JSON</button>
-          <button type="button" data-export="txt">Plain text</button>
-        </div>
-        <p id="export-error" class="error" role="alert" data-testid="export-error" hidden></p>
+        <p id="brief-error" class="error" role="alert" hidden></p>
       </section>
-    </section>
+
+      <section id="review" class="review" aria-labelledby="review-h" hidden>
+        <h2 id="review-h" class="vh">Review every line</h2>
+        <div class="reviewbar">
+          <div class="ribbon-wrap">
+            <p id="progress-text" class="progress-text" data-testid="progress-text"></p>
+            <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="progress-text" id="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div id="ribbon" class="ribbon" role="list" aria-label="Line status, one segment per line"></div>
+          </div>
+
+          <div class="toolbar">
+            <nav id="lang-tabs" class="tabs" role="tablist" aria-label="Language"></nav>
+            <div class="filters" role="group" aria-label="Filter lines">
+              <button type="button" data-filter="all" class="chip active">All</button>
+              <button type="button" data-filter="pending" class="chip">Pending</button>
+              <button type="button" data-filter="edited" class="chip">Edited</button>
+              <button type="button" data-filter="approved" class="chip">Approved</button>
+              <button type="button" data-filter="rejected" class="chip">Rejected</button>
+              <button type="button" data-filter="issues" class="chip">Has issues</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="legend"><span class="badge draft">Machine/draft translation, needs native review</span>
+          shows on every line until it is approved. Keys: <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>a</kbd> approve,
+          <kbd>r</kbd> reject, <kbd>e</kbd> edit, <kbd>c</kbd> comment, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save, <kbd>Esc</kbd> cancel.</p>
+
+        <div class="table-wrap">
+          <table class="lines">
+            <thead>
+              <tr><th scope="col" class="num">Line</th><th scope="col">English source</th>
+                <th scope="col">Translation</th><th scope="col">Back-translation</th>
+                <th scope="col" class="act">Decision</th></tr>
+            </thead>
+            <tbody id="lines-body"></tbody>
+          </table>
+        </div>
+        <p id="empty-filter" class="empty" hidden>No lines match this filter. Choose All to see every line.</p>
+
+        <section class="export" aria-labelledby="export-h">
+          <h2 id="export-h">Export approved lines</h2>
+          <p id="export-status" class="export-status" data-testid="export-status"></p>
+          <label class="partial"><input type="checkbox" id="allow-partial"> Export only the approved lines now
+            (partial export)</label>
+          <div class="export-buttons">
+            <button type="button" class="btn ghost" data-export="docx">Word (.docx)</button>
+            <button type="button" class="btn ghost" data-export="xlsx">Excel (.xlsx)</button>
+            <button type="button" class="btn ghost" data-export="csv">CSV</button>
+            <button type="button" class="btn ghost" data-export="json">JSON</button>
+            <button type="button" class="btn ghost" data-export="txt">Plain text</button>
+          </div>
+          <p class="hint">Each file holds the approved lines, their back-translations and the review log.</p>
+          <p id="export-error" class="error" role="alert" data-testid="export-error" hidden></p>
+        </section>
+      </section>
+    </div>
   </main>
 
+  <footer class="foot wrap">
+    <p>All Telugu, Hindi and Tamil text in this tool was drafted by an AI assistant and needs a native speaker's
+      review. The sample brand Zentarra, its phone number and email are invented.</p>
+  </footer>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="code-dialog" class="code-dialog" aria-labelledby="code-h">
+    <form method="dialog" id="code-form">
+      <h2 id="code-h">Sign in with your access code</h2>
+      <p id="code-msg" class="note"></p>
+      <label for="access-code">Access code</label>
+      <input id="access-code" type="password" autocomplete="current-password" spellcheck="false" placeholder="LIPI-XXXX-XXXX" aria-describedby="code-hint">
+      <span class="hint" id="code-hint">It looks like LIPI-XXXX-XXXX. It is kept for this browser tab only.</span>
+      <div class="actions">
+        <button class="btn solid" type="submit" value="ok">Sign in</button>
+        <button class="btn ghost" type="submit" value="cancel" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <script src="/static/app.js"></script>
 </body>
 </html>

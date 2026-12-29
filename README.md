@@ -63,7 +63,8 @@ chromium-1234). Do not run `playwright install` here.
 ```
 
 1. Type your name in **Reviewing as** (it goes into the review log).
-2. Edit the sample brief JSON or paste your own, pick a provider, and choose **Generate draft**.
+2. Edit the sample brief in the form, or as JSON under **Edit the brief as code** (fixed glossary
+   translations are set there), pick a provider, and choose **Generate draft**.
 3. Review each language tab. Approve, reject, edit inline (and give the English meaning of your edit), or
    comment. Filters: All, Pending, Edited, Approved, Rejected, Has issues.
 4. Export from the panel at the bottom. If lines are still pending you get a message saying how many and in
