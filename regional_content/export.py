@@ -27,6 +27,10 @@ UNRESOLVED = ("pending", "edited")
 LINE_FIELDS = ["id", "language", "index", "source", "target", "back_translation", "back_translation_stale",
                "status", "edited", "approved_by", "approved_at"]
 LOG_FIELDS = ["at", "reviewer", "line_id", "language", "action", "from", "to", "note"]
+# Lipi Studio colours, shared with regional_content/static/app.css (light theme).
+BRAND_INK = "24180E"
+BRAND_KUMKUM = "A3123A"
+BRAND_PARCHMENT = "E2D19D"
 
 
 class ExportBlocked(RuntimeError):
@@ -127,12 +131,21 @@ def _txt(p: dict) -> bytes:
 
 def _docx(p: dict) -> bytes:
     from docx import Document
-    from docx.shared import Pt
+    from docx.shared import Pt, RGBColor
 
     doc = Document()
     style = doc.styles["Normal"]
     style.font.name = "Nirmala UI"
     style.font.size = Pt(11)
+    # Lipi Studio identity: kumkum red for the title, dark ink for section headings.
+    for name, colour in (("Heading 1", BRAND_KUMKUM), ("Heading 2", BRAND_INK)):
+        doc.styles[name].font.color.rgb = RGBColor.from_string(colour)
+
+    def header_row(table, titles):
+        for cell, title in zip(table.rows[0].cells, titles):
+            cell.text = ""
+            cell.paragraphs[0].add_run(title).bold = True
+
     doc.add_heading(f"{p['title']}: approved translations", level=1)
     doc.add_paragraph(f"Exported {p['exported_at']}. Partial export: {'yes' if p['partial'] else 'no'}.")
     doc.add_paragraph(p["note"])
@@ -140,9 +153,7 @@ def _docx(p: dict) -> bytes:
         doc.add_heading(_lang_label(lang), level=2)
         table = doc.add_table(rows=1, cols=5)
         table.style = "Table Grid"
-        for cell, title in zip(table.rows[0].cells,
-                               ["Line", "English source", "Translation", "Back-translation", "Approved by"]):
-            cell.text = title
+        header_row(table, ["Line", "English source", "Translation", "Back-translation", "Approved by"])
         for l in lines:
             row = table.add_row().cells
             row[0].text = str(l["index"]) + (" (edited)" if l["edited"] else "")
@@ -151,8 +162,7 @@ def _docx(p: dict) -> bytes:
     doc.add_heading("Review log", level=2)
     table = doc.add_table(rows=1, cols=5)
     table.style = "Table Grid"
-    for cell, title in zip(table.rows[0].cells, ["When (UTC)", "Reviewer", "Line", "Action", "Note"]):
-        cell.text = title
+    header_row(table, ["When (UTC)", "Reviewer", "Line", "Action", "Note"])
     for e in p["review_log"]:
         row = table.add_row().cells
         row[0].text, row[1].text, row[2].text = e["at"], e["reviewer"], e["line_id"]
@@ -164,7 +174,7 @@ def _docx(p: dict) -> bytes:
 
 def _xlsx(p: dict) -> bytes:
     from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font
+    from openpyxl.styles import Alignment, Font, PatternFill
 
     wb = Workbook()
     summary = wb.active
@@ -194,7 +204,8 @@ def _xlsx(p: dict) -> bytes:
         log.append([e[k] for k in LOG_FIELDS])
     for ws in wb.worksheets:
         for cell in ws[1]:
-            cell.font = Font(bold=True)
+            cell.font = Font(bold=True, color=BRAND_INK)
+            cell.fill = PatternFill("solid", fgColor=BRAND_PARCHMENT)
         for row in ws.iter_rows():
             for cell in row:
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
