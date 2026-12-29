@@ -3,7 +3,7 @@
 ## How to run
 
 ```powershell
-# unit + API tests (pytest)
+# unit + API tests (pytest); on Linux/macOS use .venv/bin/python
 .venv\Scripts\python -m pytest tests
 
 # end-to-end test (Playwright, Chromium; starts and stops its own server on 127.0.0.1:8799)
@@ -24,8 +24,11 @@ test aborts any browser request that is not to the local server.
 | `tests/test_checks.py` | 30 | script detection (Telugu, Devanagari, Tamil, Latin); wrong, mixed and stray-Latin script; glossary terms, emails and URLs allowed; shared danda; number/price/percent/date/phone extraction; missing, changed and extra numbers; native digits and a changed currency symbol rejected; glossary keep and fixed modes, case-insensitive source matching; banned words (whole word for English, substring for Indic); per-format length limits |
 | `tests/test_review.py` | 20 | project creation (lines per language, all pending, required fields); every state-machine transition, plus the refused ones (approve rejected, approve twice, unknown action); reviewer and edit text required; edit re-runs checks; editing an approved line clears the approval; review-log entries (who, when, from/to); comments; progress counts; back-translation update or stale flag |
 | `tests/test_export.py` | 13 | export blocked while lines are pending or edited-but-unapproved (message with counts per language); rejected lines excluded and not blocking; `allow_partial`; nothing approved; unknown format; contents of JSON, CSV (record types, UTF-8 BOM), TXT, DOCX (tables, Indic text, log) and XLSX (sheets, headers, row counts) |
-| `tests/test_providers.py` | 14 | demo provider is deterministic, segments headline/facts/CTA, passes every check on the sample brief, applies fixed glossary translations, uses a marked fallback for unknown lines, honours the language list; Claude provider (fake client): parses structured output, request shape (model `claude-opus-5-5`, JSON schema, `fallbacks`), refusal and missing-language errors; `get_provider` key handling, model override, unknown name |
-| `tests/test_api.py` | 20 | JSON store round trip, UTF-8 on disk, unique ids; health, sample brief, create (demo, invalid brief 400, Claude without key 400), list, actions persisted to disk, edit returns re-run checks, 409 on invalid transition, 400 without reviewer, 404s, comments, export 409 with message, partial export, docx download, unknown format 400, index page has the native-review badge |
+| `tests/test_providers.py` | 17 | demo provider is deterministic, segments headline/facts/CTA, passes every check on the sample brief, applies fixed glossary translations, uses a marked fallback for unknown lines, honours the language list; Claude provider (fake client): parses structured output, request shape (model `claude-opus-5-5`, JSON schema, `fallbacks`), refusal and missing-language errors; `get_provider` key handling, model override, unknown name; blind read-back: one extra call per language that never contains the English source and replaces the back-translations, a count mismatch raises, off by default and on with `REGIONAL_CONTENT_READBACK=blind` |
+| `tests/test_store.py` | 3 | JSON store round trip, UTF-8 on disk, unique ids |
+| `tests/test_accounts.py` | 7 | hosted mode without Flask: readable access codes, only their peppered hash stored; sign-in in any case, wrong code, wrong pepper, switched-off client; plan language limit (403) and monthly limit (429) counting only this client's projects this month; admin token; `LIPI_HOSTED=1` refuses to start without a pepper; `add-client`, `clients` and `set-active` commands |
+| `tests/test_hosted_api.py` | 7 | hosted mode over HTTP: public endpoints and `/pricing` without a code, 401 everywhere else, admin endpoints need the admin token, clients see only their own projects (404 for another's, including actions and export), plan limits, switched-off client refused, local mode has no sign-in, security headers |
+| `tests/test_api.py` | 17 | health, sample brief, create (demo, invalid brief 400, Claude without key 400), list, actions persisted to disk, edit returns re-run checks, 409 on invalid transition, 400 without reviewer, 404s, comments, export 409 with message, partial export, docx download, unknown format 400, index page has the native-review badge |
 | `tests/test_cli.py` | 5 | `generate`, `status`, `export` blocked (exit 2, message on stderr, no file), `--allow-partial`, Claude without key (exit 1) |
 | `tests/test_native_review.py` | 2 | every phrase-bank, fallback, glossary and UI-label string is listed in NATIVE_REVIEW.md |
 | `e2e/review-and-export.spec.js` | 1 | in Chromium: generate from the sample brief, see the draft badge, export blocked, approve Telugu with buttons, approve Hindi with the `a`/`j` shortcuts, edit a Tamil line inline with its back-translation and approve it, comment, reject a line, export still blocked (7 pending), approve the rest, Rejected filter, then download JSON (26 lines, rejected one absent, edit and log present) and DOCX (valid zip, file name) |
@@ -51,6 +54,20 @@ tests\test_review.py ....................                                [100%]
 **Total: 105 passed, 0 failed** (104 pytest + 1 Playwright).
 
 After the run, no server or test process was left listening on ports 8765, 8798 or 8799.
+
+## Run on Linux, Python 3.13, no Flask (2026-12-29)
+
+`node_modules`, Flask and `anthropic` were not installed on that machine, so the Flask suites skip themselves
+(`pytest.importorskip("flask")`) and the e2e test could not run:
+
+```
+python3 -m pytest tests -q
+97 passed, 2 skipped        # skipped: tests/test_api.py (17 tests), tests/test_hosted_api.py (7 tests)
+```
+
+With Flask installed the suite has **121 tests** (97 + 17 + 7). Run `.venv/bin/python -m pytest tests` and
+`npm run e2e` after `pip install -r requirements.txt` and `npm install` to get the full count. The access-code
+prompt in `static/app.js` and the `/pricing` page have no browser test yet; the e2e test runs in local mode.
 
 ## Manual checks done (2026-12-27)
 

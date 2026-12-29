@@ -21,19 +21,35 @@ approve it line by line before anything can be exported.
 - **Export:** only approved lines, as docx, xlsx, CSV, JSON or plain text, with the review log (who did what,
   when). Export is blocked while any line is pending or edited-but-unapproved, unless you ask for a partial
   export.
+- **Blind read-back (optional):** with `REGIONAL_CONTENT_READBACK=blind`, the Claude provider makes one more
+  call per language that sees only the translated lines, never the English, and writes what they actually say.
+  A drift in meaning then shows up as a difference the reviewer can see. (From the cloud build's read-back stage.)
+- **Hosted mode (optional):** `LIPI_HOSTED=1` adds client access codes, per-client projects and monthly plan
+  limits (Starter, Studio, Agency), a `/pricing` page, a Docker image and a Render Blueprint. See
+  [HOSTING.md](HOSTING.md). Without it the app is the local, single-user review desk described below.
 
 All Telugu, Hindi and Tamil text in this repository was drafted by an AI assistant. It is listed in
 [NATIVE_REVIEW.md](NATIVE_REVIEW.md) and needs native-speaker review. The sample brand (Zentarra), phone
 number and email are invented.
 
-## Setup (Windows 11, Python 3.14, Node 24)
+## Setup (built on Windows 11, Python 3.14, Node 24)
 
 ```powershell
-cd regional-content
+# Windows
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 npm install            # only needed for the Playwright e2e test
 ```
+
+```bash
+# Linux / macOS
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+npm install                       # only needed for the Playwright e2e test
+npx playwright install chromium   # only where no matching Chromium is installed yet
+```
+
+On Linux/macOS use `.venv/bin/python` wherever this README says `.venv\Scripts\python`.
 
 Playwright's Chromium must already be installed (this project pins `@playwright/test` 1.62.0, which uses
 chromium-1234). Do not run `playwright install` here.
@@ -97,6 +113,8 @@ segment), short article 600 characters.
 | `ANTHROPIC_API_KEY` | the `anthropic` provider only | unset (demo provider is used) |
 | `REGIONAL_CONTENT_MODEL` | overriding the Claude model | `claude-opus-5-5` |
 | `REGIONAL_CONTENT_STORE` | a different store file | `data/store.json` |
+| `REGIONAL_CONTENT_READBACK` | `blind`: read each language back without the English source | unset (one call) |
+| `LIPI_HOSTED`, `LIPI_CODE_PEPPER`, `LIPI_ADMIN_TOKEN` | hosted mode only, see [HOSTING.md](HOSTING.md) | unset (no sign-in) |
 
 Set them in your shell; the app does not read `.env` files. [.env.example](.env.example) lists the names
 with placeholders. No secret is stored in the code.
@@ -108,13 +126,14 @@ regional_content/
   models.py       Brief, GlossaryEntry, Issue; brief validation; language metadata
   checks.py       script, numbers, glossary, banned-word and length checks
   phrase_bank.py  demo phrase bank (regex templates with slots) and fallback markers
-  providers.py    Provider protocol, DemoProvider, AnthropicProvider, get_provider()
+  providers.py    Provider protocol, DemoProvider, AnthropicProvider (optional blind read-back), get_provider()
+  accounts.py     hosted mode: plans, access codes (hashed), sign-in, monthly limits
   review.py       project creation, approval state machine, comments, progress, review log
   store.py        JSON file store (atomic writes, one lock)
   export.py       export gate and the docx / xlsx / csv / json / txt writers
-  server.py       Flask app: JSON API + static front end
-  cli.py          generate / status / export / serve
-  static/         index.html, app.css, app.js (vanilla JS, no build step)
+  server.py       Flask app: JSON API + static front end (+ sign-in and admin endpoints in hosted mode)
+  cli.py          generate / status / export / serve / add-client / clients / set-active
+  static/         index.html, pricing.html, app.css, app.js (vanilla JS, no build step)
 tests/            pytest unit and API tests
 e2e/              Playwright test and the throwaway server it starts
 scripts/          make_sample_export.py rebuilds examples/sample_export/
@@ -140,9 +159,20 @@ exported if no line is approved.
 **API** (all JSON): `GET /api/health`, `GET /api/meta`, `GET /api/sample-brief`, `GET|POST /api/projects`,
 `GET /api/projects/<id>`, `POST /api/projects/<id>/lines/<line>/action` (`approve`, `reject`, `edit`,
 `reset`; `reviewer` required), `POST /api/projects/<id>/lines/<line>/comment`,
-`GET /api/projects/<id>/export?format=docx&allow_partial=1` (409 with a message when blocked).
+`GET /api/projects/<id>/export?format=docx&allow_partial=1` (409 with a message when blocked),
+`GET /api/plans`, `GET /api/me`. Hosted mode adds `POST /api/admin/clients` and
+`POST /api/admin/clients/<id>/active` (admin token), and every non-public call needs an access code.
 
 Office files are written with `python-docx` and `openpyxl` so the whole app stays in Python.
+
+## From the cloud build (`origin/main`)
+
+That build (Node, Cloudflare Worker and D1) is joined into this branch's history. Carried over: plans and
+prices, access codes and monthly limits, the blind read-back idea, a pricing page, and the hosting plan (now a
+Docker image and a Render Blueprint, see [HOSTING.md](HOSTING.md)). Not carried over: its content-pack
+format (2 social posts, an article, 3 product descriptions and 2 WhatsApp messages per brief), its hand-written
+Ammamma's Millet Kitchen sample pack (24 Telugu, Hindi and Tamil lines that would need their own native
+review), Markdown export, and the Worker/D1 code, which cannot run this Python app.
 
 ## Tests
 
