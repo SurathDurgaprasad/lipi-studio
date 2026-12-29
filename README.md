@@ -133,19 +133,40 @@ See [TESTING.md](TESTING.md) for what each suite covers.
 
 Two free pieces, no card needed. Details in [HOSTING.md](HOSTING.md).
 
-- **Hugging Face Spaces (backend and page together).** The `Dockerfile` runs on a free CPU basic Space with the
-  Docker SDK. Create a Space, then run the **deploy-hf-space** workflow (Actions tab) with the `HF_TOKEN` secret and
-  the `HF_SPACE` variable set; it uses [hf-space/README.md](hf-space/README.md) as the Space's README. The Space
-  starts as a public server: no account, each browser sees only its own projects, template mode unless the
-  visitor adds their own key. A free Space's disk is not persistent, so projects are lost on restart.
+- **Render (backend and page together).** [render.yaml](render.yaml) runs the `Dockerfile` as one free web
+  service. It starts as a public server: no account, each browser sees only its own projects, template mode unless
+  the visitor adds their own key.
 - **GitHub Pages (front end only, optional).** [.github/workflows/pages.yml](.github/workflows/pages.yml) publishes
-  `regional_content/static/` once the repository is public. Set the repository variable `LIPI_API_BASE` to the
-  Space's URL (for example `https://your-name-lipi-studio.hf.space`) and it is written into `static/config.js`.
+  `regional_content/static/` once the repository is public, pointed at the Render service.
+
+### Deploy the backend free on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SurathDurgaprasad/lipi-studio)
+
+1. Sign up at render.com with your GitHub account. No card is needed.
+2. Click the button above, or in the Render dashboard choose **New > Blueprint**.
+3. Pick this repository (`lipi-studio`). Render reads `render.yaml`: a Docker web service on the free plan, health
+   check `/api/health`, redeployed on every push to `main`.
+4. Click **Apply**. After the build the service is live at an address such as `https://lipi-studio.onrender.com`.
+
+What the free plan means:
+
+- 750 free instance hours a month per workspace, shared by all your free services; a sleeping service uses none.
+- It sleeps after 15 minutes without visitors, and the next visit takes about a minute to wake it.
+- No persistent disk: projects are lost on restart, redeploy or sleep. Export what you approve.
+- With no payment method on the account, Render suspends free services when the hours run out instead of charging.
+  **Don't add a payment method if you want it to stay free.**
+- Never add an `ANTHROPIC_API_KEY` to the service: visitors bring their own key, and `USE_SERVER_KEY` is `0`.
+
+Point the GitHub Pages front end at it: in this repository, **Settings > Secrets and variables > Actions >
+Variables**, add `LIPI_API_BASE` with the Render URL (for example `https://lipi-studio.onrender.com`, no trailing
+slash), then re-run the **pages** workflow (**Actions > pages > Run workflow**). It writes the URL into
+`static/config.js`.
 
 ### Front-end settings (`regional_content/static/config.js`)
 
 ```js
-window.LIPI_CONFIG = { apiBase: "" };   // "" = same server; or "https://your-name-lipi-studio.hf.space"
+window.LIPI_CONFIG = { apiBase: "" };   // "" = same server; or "https://lipi-studio.onrender.com"
 ```
 
 The API allows calls from `https://surathdurgaprasad.github.io` and `localhost`; add more origins with
@@ -184,7 +205,7 @@ regional_content/
   static/         index.html, app.css, app.js, config.js (vanilla JS, no build step)
 tests/            pytest unit and API tests
 e2e/              Playwright test and the throwaway server it starts
-hf-space/         README with the Hugging Face Space settings
+render.yaml       Render Blueprint (free Docker web service)
 scripts/          make_sample_export.py rebuilds examples/sample_export/
 examples/         sample brief and a sample export in all five formats
 ```
