@@ -28,7 +28,7 @@ def project_id(client, sample_brief_dict):
 
 def test_health(client):
     r = client.get("/api/health")
-    assert r.get_json() == {"ok": True, "anthropic_key_configured": False}
+    assert r.get_json() == {"ok": True, "anthropic_key_configured": False, "hosted": False}
 
 
 def test_sample_brief_endpoint(client):
