@@ -145,3 +145,56 @@ def test_get_provider_model_override_from_env(monkeypatch):
 def test_get_provider_unknown_name():
     with pytest.raises(ProviderError):
         get_provider("gpt")
+
+
+# ---------- Blind read-back (ported from the cloud build's read-back stage) ----------
+
+class ScriptedMessages:
+    """Returns the given payloads in order, one per call."""
+
+    def __init__(self, payloads):
+        self.payloads = list(payloads)
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        payload = self.payloads[len(self.calls) - 1]
+        return SimpleNamespace(stop_reason="end_turn", stop_details=None,
+                               content=[SimpleNamespace(type="text", text=json.dumps(payload))])
+
+
+def test_blind_readback_replaces_back_translations_without_showing_the_source(sample_brief_dict):
+    sample_brief_dict["languages"] = ["te", "hi"]
+    brief = Brief.from_dict(sample_brief_dict)
+    first = llm_payload()
+    del first["lines"][0]["translations"]["ta"]
+    messages = ScriptedMessages([first, {"readings": ["Do the order today."]}, {"readings": ["Order only today."]}])
+    client = SimpleNamespace(beta=SimpleNamespace(messages=messages))
+    out = AnthropicProvider(client=client, blind_readback=True).generate(brief)
+    assert out[0]["translations"]["te"]["back_translation"] == "Do the order today."
+    assert out[0]["translations"]["hi"]["back_translation"] == "Order only today."
+    assert len(messages.calls) == 3
+    for call in messages.calls[1:]:
+        prompt = call["messages"][0]["content"]
+        assert "Order today!" not in prompt  # the English source is never shown to the reader
+        assert call["output_config"]["format"]["type"] == "json_schema"
+    assert "ఈరోజే ఆర్డర్ చేయండి!" in messages.calls[1]["messages"][0]["content"]
+
+
+def test_blind_readback_count_mismatch_raises(sample_brief_dict):
+    sample_brief_dict["languages"] = ["te"]
+    brief = Brief.from_dict(sample_brief_dict)
+    first = llm_payload()
+    for lang in ("hi", "ta"):
+        del first["lines"][0]["translations"][lang]
+    messages = ScriptedMessages([first, {"readings": []}])
+    client = SimpleNamespace(beta=SimpleNamespace(messages=messages))
+    with pytest.raises(ProviderError, match="read-back"):
+        AnthropicProvider(client=client, blind_readback=True).generate(brief)
+
+
+def test_blind_readback_is_off_by_default_and_switched_on_by_env(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-placeholder")
+    assert get_provider("anthropic").blind_readback is False
+    monkeypatch.setenv("REGIONAL_CONTENT_READBACK", "blind")
+    assert get_provider("anthropic").blind_readback is True
