@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+node_modules
+data
+e2e
+tests
+scripts
+examples/sample_export
+test-results
+playwright-report
+*.md
+.env
+.env.*

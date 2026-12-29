@@ -1,0 +1,29 @@
+# Render Blueprint (see HOSTING.md). The JSON store lives on a persistent disk, which needs a paid
+# instance type; on the free type the disk is not available and data is lost on every restart.
+services:
+  - type: web
+    name: regional-content
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    disk:
+      name: regional-content-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: LIPI_HOSTED
+        value: "1"
+      - key: REGIONAL_CONTENT_STORE
+        value: /data/store.json
+      - key: REGIONAL_CONTENT_READBACK
+        value: blind
+      # Secrets: entered by the owner in the Render dashboard, never committed.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: LIPI_CODE_PEPPER
+        sync: false
+      - key: LIPI_ADMIN_TOKEN
+        sync: false

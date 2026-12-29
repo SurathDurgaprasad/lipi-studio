@@ -1,0 +1,36 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Python dependencies in .venv (the e2e config starts .venv/bin/python)
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+      - run: .venv/bin/python -m pytest tests -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t regional-content .
+      - name: Smoke-test the image in hosted mode
+        run: |
+          docker run -d --name rc -p 8000:8000 -e LIPI_HOSTED=1 -e LIPI_CODE_PEPPER=ci-only-pepper-0123456789 regional-content
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/api/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/projects)" = 401
+          curl -fsS http://localhost:8000/api/plans | grep -q studio
+          docker rm -f rc
