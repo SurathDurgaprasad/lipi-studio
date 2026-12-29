@@ -141,3 +141,11 @@ table.lines { width: 100%; border-collapse: collapse; background: var(--sheet); 
   .act, .num { width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Plans link in the header and the pricing page (/pricing) */
+a.plans-link { align-self: center; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pricing { max-width: 960px; margin: 0 auto; padding: 24px 20px 48px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 20px 0; }
+.plans li { border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; }
+.plans .price { font-size: 28px; font-weight: 700; margin: 6px 0; }
+.plans .price small { font-size: 14px; font-weight: 400; }

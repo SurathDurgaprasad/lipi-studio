@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plans and pricing | Regional Content</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Regional Content</h1>
+      <p class="sub">English brief to Telugu, Hindi and Tamil, approved line by line</p>
+    </div>
+    <div class="top-controls"><a class="plans-link" href="/">Open the review desk</a></div>
+  </header>
+  <main class="pricing">
+    <h2>Pricing</h2>
+    <p>Write one English brief. Get Telugu, Hindi and Tamil copy where every line sits beside an English reading of
+      what it says, with checks for script, numbers, prices, brand terms and banned words. Nothing exports until you
+      have approved it line by line.</p>
+    <ul class="plans" id="plans" aria-live="polite"></ul>
+    <p class="hint" id="plans-note"></p>
+    <h3>Before you rely on it</h3>
+    <p>The translations are written by an AI model and checked automatically, but not by a native speaker. Have a
+      native speaker read anything important before you publish it.</p>
+    <p class="hint">To start, ask for an access code. Contact details will be added before launch.</p>
+  </main>
+  <script>
+  (async () => {
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const inr = (n) => "₹" + Number(n).toLocaleString("en-IN");
+    try {
+      const { plans, note } = await (await fetch("/api/plans")).json();
+      document.getElementById("plans").innerHTML = plans.map((p) => `<li><h3>${esc(p.name)}</h3>
+        <p class="price">${inr(p.price_inr)}<small> /month</small></p>
+        <p>${p.projects_per_month} projects a month, ${p.languages === 1 ? "1 language" : `${p.languages} languages`}</p></li>`).join("");
+      document.getElementById("plans-note").textContent = note;
+    } catch {
+      document.getElementById("plans-note").textContent = "Plans could not be loaded.";
+    }
+  })();
+  </script>
+</body>
+</html>

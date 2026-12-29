@@ -15,9 +15,24 @@ function toast(msg) {
   toast.timer = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
-async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+// Hosted mode (LIPI_HOSTED=1 on the server): each client signs in with an access code.
+// The code is kept for this browser tab only. Locally there is no sign-in and no code is sent.
+const CODE_KEY = "lipi-access-code";
+function authHeaders() {
+  const code = sessionStorage.getItem(CODE_KEY);
+  return code ? { Authorization: `Bearer ${code}` } : {};
+}
+
+async function api(path, opts = {}, retried = false) {
+  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...authHeaders(), ...(opts.headers || {}) } });
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
+  if (res.status === 401 && !retried) {
+    const code = window.prompt(`${(data && data.error) || "Enter your access code."} (It looks like LIPI-XXXX-XXXX.)`);
+    if (code && code.trim()) {
+      sessionStorage.setItem(CODE_KEY, code.trim());
+      return api(path, opts, true);
+    }
+  }
   if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
   return data;
 }
@@ -273,7 +288,7 @@ async function doExport(fmt) {
   const errBox = $("#export-error");
   errBox.hidden = true;
   const partial = $("#allow-partial").checked ? "&allow_partial=1" : "";
-  const res = await fetch(`/api/projects/${state.project.id}/export?format=${fmt}${partial}`);
+  const res = await fetch(`/api/projects/${state.project.id}/export?format=${fmt}${partial}`, { headers: authHeaders() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     errBox.textContent = data.error || `Export failed (${res.status}).`;

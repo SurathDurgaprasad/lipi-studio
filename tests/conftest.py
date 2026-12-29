@@ -20,6 +20,8 @@ def no_network(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", guarded)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for name in ("LIPI_HOSTED", "LIPI_CODE_PEPPER", "LIPI_ADMIN_TOKEN", "REGIONAL_CONTENT_READBACK"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
