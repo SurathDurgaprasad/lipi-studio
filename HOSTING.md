@@ -1,98 +1,70 @@
-# Hosting Regional Content (Lipi Studio)
+# Hosting Lipi Studio for free
 
-Adapted from the cloud build's `HOSTING-PLAN.md` (27 Dec 2026). That build ran as a Cloudflare Worker with D1; this build is a Python/Flask app, so it runs as one Docker container with a small persistent disk. Nothing has been deployed. Every account below is for the owner to open.
+Lipi Studio is a free, open-source tool. A public copy costs nothing to run: it uses free hosting, and AI drafts
+use each visitor's own Claude API key. Nothing here needs a payment card.
 
-## What runs
+## What runs where
 
 | Part | Where | Notes |
 |---|---|---|
-| Review desk (`/`), pricing page (`/pricing`), JSON API | `Dockerfile`: gunicorn, 1 worker, 8 threads | One worker because the JSON store is one file guarded by an in-process lock |
-| Data | `/data/store.json` on a persistent disk | Projects, review logs and client records (hashes of access codes only) |
-| Writing | Claude API through the `anthropic` provider | `REGIONAL_CONTENT_MODEL` (default `claude-opus-5-5`), `REGIONAL_CONTENT_READBACK=blind` for the blind read-back |
-| Payments | Razorpay payment link per client, by hand at first | Not built into the app |
+| Review desk (`/`) and JSON API | Hugging Face Space, Docker SDK, free CPU basic | gunicorn, 1 worker, 8 threads (the JSON store is one file guarded by an in-process lock) |
+| Projects | `/home/user/data/store.json` inside the container | Not persistent on a free Space: lost on restart. Each browser sees only its own projects; the newest 300 are kept |
+| AI drafts | the visitor's own Claude key, sent per request in `X-Anthropic-Key` | No key: template mode (the offline phrase bank) |
+| Front end only (optional) | GitHub Pages | Points at the Space through `static/config.js` |
 
-## Hosted mode
+The Space serves the page itself, so the Space URL alone is a working demo. GitHub Pages is an extra address.
 
-`LIPI_HOSTED=1` turns on sign-in. Every API call except `/api/health`, `/api/meta`, `/api/plans` and `/api/sample-brief` then needs `Authorization: Bearer <access code>`; the review page asks for the code and keeps it for that browser tab. Each client sees only its own projects. Plans (from `regional_content/accounts.py`, proposals not tested with customers):
+## Hugging Face Space
 
-| Plan | Price (INR / month, before GST) | Projects a month | Languages |
-|---|---|---|---|
-| Starter | 1,499 | 6 | 1 |
-| Studio | 3,999 | 10 | 3 |
-| Agency | 9,999 | 30 | 3 |
+1. On huggingface.co, create a new Space: SDK **Docker**, hardware **CPU basic (free)**, any name, for example
+   `lipi-studio`.
+2. Create a Hugging Face access token with write access.
+3. In this GitHub repository: **Settings > Secrets and variables > Actions**. Add the secret `HF_TOKEN` (the
+   token) and the variable `HF_SPACE` (for example `your-name/lipi-studio`).
+4. **Actions > deploy-hf-space > Run workflow.** It pushes a copy of the repository to the Space, with
+   [hf-space/README.md](hf-space/README.md) as its README (that file holds the Space settings: `sdk: docker`,
+   `app_port: 7860`, `license: mit`). Without the secret or the variable it stops with a notice and pushes nothing.
+5. The Space builds the `Dockerfile` and starts. Open it, generate from the sample brief in template mode, approve a
+   few lines and export. Then add your own key in the page and try **Claude, with your API key**.
 
-A project counts when it is generated. Add a client and get its one-time access code:
+The image:
 
-```bash
-# on the server (Render: Shell tab), or locally against the same store file
-LIPI_CODE_PEPPER=... python -m regional_content add-client --name "Ammamma Foods" --plan studio
-python -m regional_content clients                 # list clients and this month's use
-python -m regional_content set-active <id> off     # switch off a client who stops paying
-```
+- listens on `${PORT:-7860}` and runs as uid 1000, as Spaces expects;
+- holds no secrets and sets no `ANTHROPIC_API_KEY`. Do not add one as a Space secret: with `USE_SERVER_KEY` unset
+  the web app ignores it anyway, and with it set every visitor would spend your credit;
+- sets `LIPI_PUBLIC=1` (no accounts; a random id per browser keeps projects apart) and `LIPI_MAX_PROJECTS=300`;
+- allows API calls from `https://surathdurgaprasad.github.io` and localhost (`LIPI_CORS_ORIGINS` adds more), with
+  the `X-Anthropic-Key` header;
+- allows being framed only by itself and huggingface.co.
 
-```powershell
-# Windows PowerShell, locally
-$env:LIPI_CODE_PEPPER="..."; .venv\Scripts\python -m regional_content add-client --name "Ammamma Foods" --plan studio
-```
-
-Or over HTTPS with the admin token: `POST /api/admin/clients` `{"name": "...", "plan": "studio"}` and `POST /api/admin/clients/<id>/active` `{"active": false}`, both with `Authorization: Bearer $LIPI_ADMIN_TOKEN`. Only a SHA-256 hash of each code (with `LIPI_CODE_PEPPER`) is stored, so a lost code is replaced by adding the client again.
-
-## Settings
-
-| Variable | Needed | Meaning |
-|---|---|---|
-| `LIPI_HOSTED` | hosted | `1` turns on access codes and plan limits |
-| `LIPI_CODE_PEPPER` | hosted | 16+ random characters; the server refuses to start in hosted mode without it |
-| `LIPI_ADMIN_TOKEN` | for the admin endpoints | long random string; without it the endpoints answer 403 |
-| `ANTHROPIC_API_KEY` | for Claude | without it, only the demo provider works |
-| `REGIONAL_CONTENT_STORE` | | `/data/store.json` in the image |
-| `REGIONAL_CONTENT_MODEL`, `REGIONAL_CONTENT_READBACK` | | see README.md |
-| `PORT` | | 8000 in the image |
-
-## Run the image locally
+Run the same image on your computer:
 
 ```bash
-docker build -t regional-content .
-docker run --rm -p 8000:8000 -v rc-data:/data -e LIPI_HOSTED=1 -e LIPI_CODE_PEPPER=change-me-0123456789 regional-content
+docker build -t lipi-studio .
+docker run --rm -p 7860:7860 lipi-studio      # http://localhost:7860
 ```
 
-Without `LIPI_HOSTED` the container runs the open local desk: do not expose that on the internet.
+## GitHub Pages (optional)
 
-## Render
+[.github/workflows/pages.yml](.github/workflows/pages.yml) copies `regional_content/static/` to Pages on every push
+to `main` (or by hand). It is skipped while the repository is private.
 
-`render.yaml` is a Render Blueprint: a Docker web service in Singapore with a 1 GB disk at `/data`, `/api/health` as the health check, and deploys that wait for the GitHub checks. A persistent disk needs a paid instance type (`starter` in the file; check Render's current price). Secrets (`ANTHROPIC_API_KEY`, `LIPI_CODE_PEPPER`, `LIPI_ADMIN_TOKEN`) are marked `sync: false`, so Render asks for them when the Blueprint is created; the owner types them into the dashboard.
+1. Make the repository public. **Settings > Pages > Source: GitHub Actions.**
+2. Add the repository variable `LIPI_API_BASE` with the Space's URL, for example
+   `https://your-name-lipi-studio.hf.space` (the direct `.hf.space` address, not the huggingface.co page). The
+   workflow writes it into `static/config.js`.
+3. The site opens at `https://surathdurgaprasad.github.io/lipi-studio/`. Without `LIPI_API_BASE` it shows the sample
+   lines and explains how to run the server.
 
-1. In Render, choose New > Blueprint and pick the GitHub repository.
-2. Enter the three secrets when asked.
-3. Open the Shell tab and add yourself as the first client (command above).
-4. Smoke test on a phone: open the site, enter the code, generate from the sample brief, approve a few lines, export, and check that pack's cost on the Claude Console's usage page.
+## Your own computer
 
-## Monthly cost (estimates carried over from the cloud build's plan)
-
-The Claude figures are estimates from that build's sample pack, not measured on this app. Measure real projects before fixing prices; Indian scripts use more tokens per word than English. With `REGIONAL_CONTENT_READBACK=blind`, a project is 1 + (number of languages) calls.
-
-| Item | At launch | 10 Studio clients |
-|---|---|---|
-| Revenue (₹3,999 × clients) | ₹0 | ₹39,990 |
-| Claude API | a few hundred rupees of tests | measure first; the cloud plan estimated about ₹10,500 on Opus 5.6 for 10 × 10 packs plus re-runs |
-| Render web service + 1 GB disk | check Render's price list | same |
-| Domain (.in, about ₹616 + GST a year) | about ₹60 a month | about ₹60 a month |
-| Razorpay (about 2% + 18% GST on the fee) | ₹0 | about ₹940 |
-| Native-speaker review | get quotes | likely the largest cost after Claude |
-
-## Accounts, in this order (owner)
-
-1. **Claude Console**: add credits, create a workspace with a monthly spend limit, create an API key there.
-2. **Domain**: check the name and the trademark first.
-3. **Render**: connect the GitHub account that holds this repository.
-4. **Razorpay**: payment links per client once KYC is approved. The site needs terms, privacy and refund pages first.
-
-## CI
-
-`.github/workflows/ci.yml`: pytest (all suites, including the Flask API tests), the Playwright e2e test, a Docker build, and a hosted-mode smoke test of the image (`/api/health` 200, `/api/projects` 401 without a code, `/api/plans` lists the plans).
+`python -m regional_content serve` runs the open, single-user desk on `127.0.0.1:8765` (see README.md). To use a key
+from your environment for every request: `ANTHROPIC_API_KEY=... python -m regional_content serve --use-server-key`.
+Do not expose that on the internet.
 
 ## Known limits
 
-- One access code per client business; no staff accounts.
-- The JSON store suits a handful of clients. Move to SQLite or Postgres before many clients or more than one worker.
-- Terms, privacy and refund pages, contact details and a payment flow are not built.
+- Free Spaces sleep when unused and forget projects on restart. Export what you approve.
+- The JSON store suits a handful of people at once. Move to SQLite before many users or more than one worker.
+- A random browser id is not a login: anyone who learns it sees that browser's projects. Do not put confidential
+  briefs on a public demo.
