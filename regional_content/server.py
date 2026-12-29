@@ -1,19 +1,24 @@
-"""Local review web app (Flask). Run: python -m regional_content serve"""
+"""Review desk web app (Flask): JSON API + the static front end. Run: python -m regional_content serve
+
+Free and open source, no accounts. AI writing uses the visitor's own Claude key, sent per request in the
+X-Anthropic-Key header (see byok.py); without it the app runs in template mode.
+"""
 from __future__ import annotations
 
 import io
 import json
 import os
 from pathlib import Path
+from typing import Mapping
 
 from flask import Flask, g, jsonify, request, send_file, send_from_directory
+from werkzeug.exceptions import HTTPException
 
-from . import accounts
-
+from . import byok
 from .export import ExportBlocked, export_gate, export_project, EXPORT_FORMATS
 from .models import Brief, BriefError, LANGUAGES, FORMATS
 from .checks import FORMAT_LIMITS
-from .providers import ProviderError, get_provider
+from .providers import ProviderError
 from .review import InvalidTransition, add_comment, apply_action, create_project, progress
 from .store import DEFAULT_STORE, ROOT, JsonStore
 
@@ -29,16 +34,15 @@ def _view(project: dict) -> dict:
             "length_limit": FORMAT_LIMITS.get(project["brief"]["format"])}
 
 
-# API paths anyone may call, even in hosted mode.
-PUBLIC_API = {"/api/health", "/api/meta", "/api/sample-brief", "/api/plans"}
-
-
-def create_app(store_path: str | os.PathLike | None = None,
-               hosted: accounts.HostedConfig | None = None) -> Flask:
+def create_app(store_path: str | os.PathLike | None = None, env: Mapping[str, str] | None = None,
+               client_factory=None) -> Flask:
+    """The review desk. ``client_factory(api_key)`` builds the Anthropic client (tests pass a fake)."""
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
-    store = JsonStore(store_path or os.environ.get("REGIONAL_CONTENT_STORE") or DEFAULT_STORE)
-    hosted = hosted or accounts.HostedConfig.from_env()
+    env = os.environ if env is None else env
+    store = JsonStore(store_path or env.get("REGIONAL_CONTENT_STORE") or DEFAULT_STORE)
+    public = byok.public_mode(env)
+    keep = byok.max_projects(env)
 
     def err(message: str, status: int):
         return jsonify({"error": message}), status
@@ -47,26 +51,37 @@ def create_app(store_path: str | os.PathLike | None = None,
     def security_headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        resp.headers.setdefault("X-Frame-Options", "DENY")
+        # Hugging Face shows a Space inside a frame on huggingface.co; nothing else may frame it.
+        resp.headers.setdefault("Content-Security-Policy",
+                                "frame-ancestors 'self' https://huggingface.co https://*.hf.space")
+        if request.path.startswith("/api/"):
+            resp.headers.setdefault("Cache-Control", "no-store")
+            for k, v in byok.cors_headers(request.headers.get("Origin"), env).items():
+                resp.headers[k] = v
         return resp
 
     @app.before_request
-    def sign_in():
-        """Hosted mode: every API call outside PUBLIC_API needs a client's access code."""
-        g.client = None
-        if not hosted.enabled or not request.path.startswith("/api/") or request.path in PUBLIC_API \
-                or request.path.startswith("/api/admin/"):
+    def workspace():
+        """Public servers keep each browser's projects apart. No accounts: the page makes up a random id."""
+        g.workspace = None
+        if not public or request.method == "OPTIONS" or not request.path.startswith("/api/projects"):
             return None
-        try:
-            g.client = accounts.authenticate(store, request.headers.get("Authorization"), hosted.pepper)
-        except accounts.AuthError as exc:
-            return err(str(exc), exc.status)
+        g.workspace = byok.workspace_id(request.headers)
+        if g.workspace is None:
+            return err("This server keeps each browser's projects apart. Reload the page and try again.", 400)
         return None
 
+    @app.errorhandler(Exception)
+    def unexpected(exc):
+        if isinstance(exc, HTTPException):
+            return exc
+        # Log the kind of error only, with the visitor's key removed, never the request headers.
+        app.logger.error("Unexpected %s: %s", type(exc).__name__,
+                         byok.scrub(exc, byok.request_api_key(request.headers)))
+        return err("Something went wrong on the server. Try again.", 500)
+
     def visible(project: dict) -> bool:
-        if not hosted.enabled:
-            return True
-        return g.client is not None and project.get("client_id") == g.client["id"]
+        return not public or project.get("workspace") == g.workspace
 
     def owned(pid: str) -> dict:
         project = store.get(pid)
@@ -82,54 +97,10 @@ def create_app(store_path: str | os.PathLike | None = None,
     def static_files(name):
         return send_from_directory(STATIC, name)
 
-    @app.get("/pricing")
-    def pricing():
-        return send_from_directory(STATIC, "pricing.html")
-
     @app.get("/api/health")
     def health():
-        return jsonify({"ok": True, "anthropic_key_configured": bool(os.environ.get("ANTHROPIC_API_KEY")),
-                        "hosted": hosted.enabled})
-
-    @app.get("/api/plans")
-    def plans():
-        return jsonify({"plans": accounts.PLANS, "currency": "INR",
-                        "note": "Proposed prices, before GST. Not yet tested with customers."})
-
-    @app.get("/api/me")
-    def me():
-        if g.client is None:
-            return jsonify({"hosted": False})
-        return jsonify({"hosted": True, "client": {"name": g.client["name"], "plan": g.client["plan"]},
-                        "usage": accounts.usage(store, g.client)})
-
-    @app.post("/api/admin/clients")
-    def admin_add_client():
-        if not hosted.enabled:
-            return err("Client accounts are only used when LIPI_HOSTED=1.", 404)
-        try:
-            accounts.check_admin(request.headers.get("Authorization"), hosted.admin_token)
-            body = request.get_json(silent=True) or {}
-            client, code = accounts.create_client(store, body.get("name", ""), body.get("plan", "studio"), hosted.pepper)
-        except accounts.AuthError as exc:
-            return err(str(exc), exc.status)
-        except ValueError as exc:
-            return err(str(exc), 400)
-        return jsonify({"client": client, "code": code}), 201
-
-    @app.post("/api/admin/clients/<cid>/active")
-    def admin_set_active(cid):
-        if not hosted.enabled:
-            return err("Client accounts are only used when LIPI_HOSTED=1.", 404)
-        try:
-            accounts.check_admin(request.headers.get("Authorization"), hosted.admin_token)
-            body = request.get_json(silent=True) or {}
-            client = store.set_client_active(cid, bool(body.get("active")))
-        except accounts.AuthError as exc:
-            return err(str(exc), exc.status)
-        except KeyError as exc:
-            return err(str(exc.args[0]), 404)
-        return jsonify({"client": accounts.public(client)})
+        return jsonify({"ok": True, "bring_your_own_key": True, "key_header": byok.KEY_HEADER,
+                        "server_key": byok.server_key_enabled(env), "public": public})
 
     @app.get("/api/meta")
     def meta():
@@ -148,19 +119,19 @@ def create_app(store_path: str | os.PathLike | None = None,
     @app.post("/api/projects")
     def new_project():
         body = request.get_json(silent=True) or {}
+        # The visitor's own key: used for this request only, never stored, logged or returned.
+        api_key = byok.request_api_key(request.headers)
         try:
             brief = Brief.from_dict(body.get("brief") or {})
-            if g.client is not None:
-                accounts.check_quota(store, g.client, brief.languages)
-            provider = get_provider(body.get("provider") or "auto")
+            provider = byok.choose_provider(str(body.get("provider") or "auto"), api_key, env, client_factory)
             project = create_project(brief, provider, project_id=store.new_id())
-        except (BriefError, ProviderError) as exc:
+        except BriefError as exc:
             return err(str(exc), 400)
-        except accounts.QuotaError as exc:
-            return err(str(exc), exc.status)
-        if g.client is not None:
-            project["client_id"] = g.client["id"]
-        store.put(project)
+        except ProviderError as exc:
+            return err(byok.scrub(exc, api_key), 400)
+        if g.workspace:
+            project["workspace"] = g.workspace
+        store.put(project, keep=keep)
         return jsonify(_view(project)), 201
 
     @app.get("/api/projects/<pid>")

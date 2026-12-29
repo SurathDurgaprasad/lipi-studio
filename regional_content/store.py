@@ -18,10 +18,10 @@ class JsonStore:
 
     def _read(self) -> dict:
         if not self.path.exists():
-            return {"projects": {}, "clients": {}}
+            return {"projects": {}}
         data = json.loads(self.path.read_text(encoding="utf-8"))
         data.setdefault("projects", {})
-        data.setdefault("clients", {})
+        data.pop("clients", None)  # left by older versions that had paid client accounts
         return data
 
     def _write(self, data: dict) -> None:
@@ -45,10 +45,18 @@ class JsonStore:
             raise KeyError(f"No project '{project_id}'.")
         return projects[project_id]
 
-    def put(self, project: dict) -> None:
+    def put(self, project: dict, keep: int = 0) -> None:
+        """Save a project. With ``keep`` > 0, only the newest ``keep`` projects are kept."""
         with self._lock:
             data = self._read()
             data["projects"][project["id"]] = project
+            if keep > 0 and len(data["projects"]) > keep:
+                # Newest first; among equal timestamps the one saved later counts as newer.
+                order = sorted(enumerate(data["projects"].values()),
+                               key=lambda t: (t[1]["created_at"], t[0]), reverse=True)
+                others = [p["id"] for _, p in order if p["id"] != project["id"]]
+                ids = set(others[:keep - 1]) | {project["id"]}
+                data["projects"] = {k: v for k, v in data["projects"].items() if k in ids}
             self._write(data)
 
     def update(self, project_id: str, fn):
@@ -60,30 +68,3 @@ class JsonStore:
             result = fn(data["projects"][project_id])
             self._write(data)
             return result
-
-    # ---- clients (hosted mode only; see accounts.py)
-
-    def create_client(self, client: dict) -> None:
-        with self._lock:
-            data = self._read()
-            data["clients"][client["id"]] = client
-            self._write(data)
-
-    def client_by_hash(self, code_hash: str) -> dict | None:
-        with self._lock:
-            clients = self._read()["clients"]
-        return next((c for c in clients.values() if c.get("code_hash") == code_hash), None)
-
-    def list_clients(self) -> list[dict]:
-        with self._lock:
-            clients = list(self._read()["clients"].values())
-        return sorted(clients, key=lambda c: c["created_at"])
-
-    def set_client_active(self, client_id: str, active: bool) -> dict:
-        with self._lock:
-            data = self._read()
-            if client_id not in data["clients"]:
-                raise KeyError(f"No client '{client_id}'.")
-            data["clients"][client_id]["active"] = bool(active)
-            self._write(data)
-            return data["clients"][client_id]

@@ -6,7 +6,8 @@ A provider turns a :class:`Brief` into segments::
       "translations": {"te": {"text": "...", "back_translation": "..."}, ...}}, ...]
 
 * ``DemoProvider``  - deterministic, offline, uses the built-in phrase bank.
-* ``AnthropicProvider`` - calls the Claude API (key from ANTHROPIC_API_KEY only).
+* ``AnthropicProvider`` - calls the Claude API. The key is passed in per request (the web app's
+  "bring your own key" header, see byok.py) or, for the command line, read from ANTHROPIC_API_KEY.
 """
 from __future__ import annotations
 
@@ -138,21 +139,33 @@ class AnthropicProvider:
 
     name = "anthropic"
 
-    def __init__(self, client: Any = None, model: str | None = None, blind_readback: bool = False):
+    def __init__(self, client: Any = None, model: str | None = None, blind_readback: bool = False,
+                 api_key: str | None = None, client_factory: Any = None):
         self._client = client
+        # A visitor's own key, used for this provider (one request) only. Never logged or stored.
+        self._api_key = api_key
+        self._client_factory = client_factory
         self.model = model or DEFAULT_MODEL
         self.blind_readback = blind_readback
 
+    def __repr__(self) -> str:  # never show the key
+        return f"AnthropicProvider(model={self.model!r}, blind_readback={self.blind_readback})"
+
     def _call(self, system: str, prompt: str, schema: dict, max_tokens: int) -> dict:
-        response = self.client.beta.messages.create(
-            model=self.model,
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": prompt}],
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
+        try:
+            response = self.client.beta.messages.create(
+                model=self.model,
+                max_tokens=max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": prompt}],
+                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            )
+        except ProviderError:
+            raise
+        except Exception as exc:  # SDK errors: report the kind, never the raw message or headers
+            raise ProviderError(_api_error_message(exc)) from None
         if response.stop_reason == "refusal":
             raise ProviderError("The model declined this brief. Revise the brief or use the demo provider.")
         if response.stop_reason == "max_tokens":
@@ -179,8 +192,12 @@ class AnthropicProvider:
     def client(self) -> Any:
         # Built on first use: importing the SDK is slow, and the demo path never needs it.
         if self._client is None:
-            import anthropic
-            self._client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
+            if self._client_factory is not None:
+                self._client = self._client_factory(self._api_key)
+            else:
+                import anthropic
+                # With no key given, the SDK reads ANTHROPIC_API_KEY (command line and self-hosting only).
+                self._client = anthropic.Anthropic(api_key=self._api_key) if self._api_key else anthropic.Anthropic()
         return self._client
 
     def generate(self, brief: Brief) -> list[dict[str, Any]]:
@@ -206,18 +223,45 @@ class AnthropicProvider:
         return lines
 
 
-def get_provider(name: str = "auto") -> Provider:
-    """'demo', 'anthropic', or 'auto' (anthropic when ANTHROPIC_API_KEY is set, else demo)."""
-    has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+def _api_error_message(exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    if status == 401:
+        return "Claude did not accept this API key. Check the key in 'Your Claude API key' and try again."
+    if status == 403:
+        return "This API key is not allowed to use this model. Check the key's workspace settings."
+    if status == 429:
+        return "Claude's rate limit for this key was reached. Wait a minute and try again."
+    if status == 400:
+        return "Claude refused the request (400). Check that the key's account has API credit, then try again."
+    if status:
+        return f"Claude could not complete the request (error {status}). Try again in a moment."
+    return f"Could not reach Claude ({type(exc).__name__}). Check your connection and try again."
+
+
+def get_provider(name: str = "auto", api_key: str | None = None, use_env_key: bool = True,
+                 client_factory: Any = None, env: Any = None) -> Provider:
+    """'demo', 'anthropic', or 'auto' (anthropic when a key is available, else demo).
+
+    ``api_key`` is a key passed in for this one call (the web app's bring-your-own-key header).
+    ``use_env_key`` lets ANTHROPIC_API_KEY from the environment be used; the command line does this,
+    the public web endpoints do not unless USE_SERVER_KEY=1 (see byok.py).
+    """
+    env = os.environ if env is None else env
+    env_key = env.get("ANTHROPIC_API_KEY") if use_env_key else None
+    has_key = bool(api_key or env_key)
     if name == "auto":
         name = "anthropic" if has_key else "demo"
     if name == "demo":
         return DemoProvider()
     if name == "anthropic":
         if not has_key:
-            raise ProviderError("The anthropic provider needs ANTHROPIC_API_KEY set in the environment. "
-                                "Use --provider demo to work offline.")
+            if use_env_key:
+                raise ProviderError("The anthropic provider needs ANTHROPIC_API_KEY set in the environment. "
+                                    "Use --provider demo to work offline.")
+            raise ProviderError("Add your Claude API key to write with Claude, or choose the template phrase "
+                                "bank (Template mode).")
         return AnthropicProvider(model=os.environ.get("REGIONAL_CONTENT_MODEL") or None,
-                                 blind_readback=os.environ.get("REGIONAL_CONTENT_READBACK") == "blind")
+                                 blind_readback=os.environ.get("REGIONAL_CONTENT_READBACK") == "blind",
+                                 api_key=api_key or env_key or None, client_factory=client_factory)
     raise ProviderError(f"Unknown provider '{name}'. Use demo, anthropic or auto.")
 
